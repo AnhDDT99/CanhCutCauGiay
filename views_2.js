@@ -41,7 +41,7 @@ VIEWS.finance = {
     const tab = tabs.some(t => t[0] === p0) ? p0 : (m ? 'dash' : 'dues');
     const body = { dash: finDash, owed: owedPage, pots: finPots, list: finList, ledger: finLedger, reconcile: finReconcile, report: finReport, config: finConfig, dues: () => duesPage(p1) }[tab]();
     return `<div class="row between"><div><h1>Tài chính</h1><p class="sub">${m ? `Tiền quản lý theo cả khóa ${esc(DB.term)}, gắn theo chiến dịch để thống kê.` : 'Bạn gửi đề xuất chi/thu và theo dõi phiếu của mình. Quỹ của chi hội chỉ BTT và Ban Tài chính xem được.'}</p></div>
-      <button class="btn pri" onclick="voucherForm()">${icon('plus', 15)} Đề xuất thu/chi</button></div>
+      <button class="btn pri" onclick="voucherForm()">Đề xuất thu/chi</button></div>
       <div class="tabs">${tabs.map(t => `<a href="#finance/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>${body}`;
   }
 };
@@ -123,7 +123,7 @@ function voucherDetail(x) {
       <tr><td>Luồng</td><td>${x.flow === 'khancap' ? 'Mua khẩn cấp – nộp minh chứng sau' : 'Đề xuất trước – mua sau'}</td></tr>
       <tr><td>Minh chứng</td><td>${x.proof ? `<a href="${esc(x.proof)}" target="_blank" rel="noopener">${esc(x.proof)}</a>` : tag('Chưa có', 'warn')}</td></tr>
       <tr><td>Ngưỡng áp dụng</td><td>X = ${money(x.X)}, Y = ${money(x.Y)} (chốt khi gửi phiếu)</td></tr></table>
-      ${x.status === 'tra_lai' ? `<div class="note warn small">Bị trả lại: ${esc(x.returnNote || '')}</div>${mine ? `<button class="btn pri" onclick="voucherForm('${x.id}')">${icon('edit', 15)} Sửa và gửi lại</button>` : ''}` : ''}
+      ${x.status === 'tra_lai' ? `<div class="note warn small">Bị trả lại: ${esc(x.returnNote || '')}</div>${mine ? `<button class="btn pri" onclick="voucherForm('${x.id}')">Sửa và gửi lại</button>` : ''}` : ''}
       ${x.status === 'cho_minh_chung' && mine ? `<label>Link minh chứng</label><div class="row"><input id="vd_proof" placeholder="https://..." style="flex:1"><button class="btn pri" onclick="submitProof('${x.id}')">Nộp minh chứng</button></div>` : ''}</div>
     <div class="card"><h2>Xử lý</h2>${wfPanelHtml(x, vType(x))}</div></div>${wfLogHtml(x)}`;
 }
@@ -136,7 +136,7 @@ function finLedger() {
   const b = ledgerBalance(), E = DB.ledger.entries, c = can('fund.confirm');
   return `<div class="grid g3" style="margin-bottom:14px"><div class="stat"><div><div class="k">Tiền mặt (đã xác nhận)</div><div class="v">${money(b.cash)}</div></div></div><div class="stat"><div><div class="k">Ngân hàng (đã xác nhận)</div><div class="v">${money(b.bank)}</div></div></div>
     <div class="stat"><div><div class="k">Chờ xác nhận</div><div class="v">${E.filter(e => e.status === 'cho').length}</div><div class="s">giao dịch</div></div></div></div>
-    ${c ? `<div class="row end" style="margin-bottom:8px"><button class="btn" onclick="ledgerForm()">${icon('plus', 15)} Ghi giao dịch thủ công</button></div>` : '<p class="small muted">Bạn xem được sổ quỹ; ghi và xác nhận giao dịch cần quyền "Ghi và xác nhận giao dịch sổ quỹ".</p>'}
+    ${c ? `<div class="row end" style="margin-bottom:8px"><button class="btn" onclick="ledgerForm()">Ghi giao dịch thủ công</button></div>` : '<p class="small muted">Bạn xem được sổ quỹ; ghi và xác nhận giao dịch cần quyền "Ghi và xác nhận giao dịch sổ quỹ".</p>'}
     <div class="tw"><table class="t"><tr><th>Ngày</th><th>Loại</th><th>Số tiền</th><th>Hình thức</th><th>Diễn giải</th><th>Túi tiền</th><th>Trạng thái</th><th></th></tr>
     ${E.map(e => `<tr><td class="small">${fdt(e.at)}</td><td>${e.type === 'thu' ? tag('Thu', 'ok') + `<div class="small muted">${SOURCES[e.source] || ''}</div>` : tag('Chi', 'bad')}</td><td><b>${money(e.amount)}</b></td>
       <td>${e.status === 'cho' && c ? `<select id="lm_${e.id}" style="width:auto">${opts([['tien_mat', 'Tiền mặt'], ['ngan_hang', 'Ngân hàng']], e.method)}</select>` : e.method === 'tien_mat' ? 'Tiền mặt' : 'Ngân hàng'}</td>
@@ -288,7 +288,7 @@ function duesConfirm() {
   return `<div class="tw"><table class="t"><tr><th>Mã</th><th>Thành viên</th><th>Khoản</th><th>Số tiền</th><th>Hình thức</th><th>Ghi chú / minh chứng</th><th>Báo lúc</th><th></th></tr>
     ${L.map(d => `<tr><td style="white-space:nowrap">${d.code}</td><td><a href="#shop/debt/${d.uid}">${esc(uname(d.uid))}</a><div class="small muted">${esc((user(d.uid) || {}).ban || '')}</div></td><td>${esc(payLabel(d))}</td><td><b>${money(d.amount)}</b>${d.quarter && dSplit(d).h ? `<div class="small muted">${partsText(dSplit(d))}</div>` : ''}</td><td>${d.method === 'tien_mat' ? 'Tiền mặt' : 'Chuyển khoản'}</td>
       <td class="small">${esc(d.note)}${d.proof ? `<div><a href="${esc(d.proof)}" target="_blank" rel="noopener">Ảnh chuyển khoản</a></div>` : ''}</td><td class="small">${fdt(d.at)}</td>
-      <td><div class="row"><button class="btn sm ok" onclick="duesDecide('${d.id}',true)">${icon('check', 14)}Đã nhận tiền</button><button class="btn sm bad" onclick="duesDecide('${d.id}',false)">Chưa nhận</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Không có khoản nào chờ xác nhận</td></tr>'}</table></div>`;
+      <td><div class="row"><button class="btn sm ok" onclick="duesDecide('${d.id}',true)">Đã nhận tiền</button><button class="btn sm bad" onclick="duesDecide('${d.id}',false)">Chưa nhận</button></div></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Không có khoản nào chờ xác nhận</td></tr>'}</table></div>`;
 }
 function duesDecide(id, ok) {
   const d = DB.dues.find(x => x.id === id), e = d.eventId ? DB.events.find(x => x.id === d.eventId) : null;
@@ -392,7 +392,7 @@ VIEWS.shop = {
     const tabs = [canShopDash() && ['dash', 'Tổng quan'], ['orders', 'Đơn hàng'], ['kpi', 'KPI & gây quỹ tập thể'], canWave() && ['waves', 'Đợt nhặt hàng'], seesStock() && ['kho', 'Bảng kho'], ['products', seesStock() ? 'Sản phẩm & tồn kho' : 'Bảng giá sản phẩm'], can('inventory.manage') && ['lots', 'Lô hàng (nhập kho)'], ['debts', can('debt.confirm') ? 'Công nợ TNV' : 'Công nợ của tôi'], (canBuNew() || DB.comps.some(buVisible)) && ['bu', 'Phiếu bù'], can('shop.profit') && ['profit', 'Báo cáo lãi']].filter(Boolean);
     const tab = tabs.some(t => t[0] === PARAM) ? PARAM : (canShopDash() ? 'dash' : 'orders');
     const body = { dash: shopDash, kpi: shopKpi, kho: shopKho, bu: shopBu, orders: shopOrders, waves: shopWaves, products: shopProducts, lots: shopLots, debts: shopDebts, profit: shopProfit }[tab]();
-    return `<div class="row between"><div><h1>Kho & bán hàng</h1><p class="sub">Mọi TNV tạo được đơn; Ban Hậu cần duyệt, gom đơn thành đợt nhặt hàng để đóng gói. Đơn chưa thu tiền tự động ghi nợ cho người bán.</p></div><button class="btn pri" onclick="orderForm()">${icon('plus', 15)} Tạo đơn hàng</button></div>
+    return `<div class="row between"><div><h1>Kho & bán hàng</h1><p class="sub">Mọi TNV tạo được đơn; Ban Hậu cần duyệt, gom đơn thành đợt nhặt hàng để đóng gói. Đơn chưa thu tiền tự động ghi nợ cho người bán.</p></div><button class="btn pri" onclick="orderForm()">Tạo đơn hàng</button></div>
       <div class="tabs">${tabs.map(t => `<a href="#shop/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>${body}`;
   }
 };
@@ -400,7 +400,7 @@ VIEWS.shop = {
 function shopProducts() {
   const inv = can('inventory.manage');
   if (!seesStock()) return `<div class="tw"><table class="t"><tr><th>Sản phẩm</th><th>Giá bán</th><th>Gồm</th></tr>${DB.products.filter(p => p.active !== false).map(p => `<tr><td><b>${esc(p.name)}</b>${p.type === 'combo' ? ' ' + tag('Combo', 'pri') : ''}</td><td>${money(p.price)}</td><td class="small">${p.type === 'combo' ? p.items.map(i => `${i.qty} × ${esc(pname(i.pid))}`).join(', ') : '—'}</td></tr>`).join('')}</table></div>`;
-  return `${inv ? `<div class="row end" style="margin-bottom:8px"><button class="btn" onclick="productForm('le')">${icon('plus', 15)} Sản phẩm lẻ</button><button class="btn" onclick="productForm('combo')">${icon('plus', 15)} Combo</button></div>` : ''}
+  return `${inv ? `<div class="row end" style="margin-bottom:8px"><button class="btn" onclick="productForm('le')">Thêm sản phẩm lẻ</button><button class="btn" onclick="productForm('combo')">Thêm combo</button></div>` : ''}
     ${shortBanner()}
     <div class="tw"><table class="t"><tr><th>Sản phẩm</th><th>Loại</th><th>Giá bán</th><th>Thành phần</th><th title="Tổng số đã nhập qua các lô">Đã nhập</th><th title="Đã giữ / xuất cho đơn hàng (không tính đơn bị từ chối)">Đã xuất cho đơn</th><th>Tồn kho</th><th>Đơn đang thiếu</th>${inv ? '<th></th>' : ''}</tr>
     ${DB.products.filter(p => inv || p.active !== false).map(p => { const s = stockOf(p), sh = (shortages()[p.id] || { qty: 0, orders: [] }), le = p.type === 'le';
@@ -409,7 +409,7 @@ function shopProducts() {
       <td class="small">${p.type === 'combo' ? p.items.map(i => `${i.qty} × ${esc(pname(i.pid))}`).join(', ') : '—'}</td><td>${le ? nhap : '—'}</td><td>${le ? xuat : '—'}</td>
       <td><b>${s}</b>${le && nhap - xuat - DB.lots.filter(l => l.pid === p.id).reduce((a, l) => a + lotLost(l.id), 0) !== s ? ' ' + tag('Lệch sổ', 'bad') : ''}${le && s <= p.warn ? ' ' + tag(s ? 'Sắp hết' : 'Hết hàng', 'bad') : ''}</td>
       <td>${sh.qty ? `${tag('Thiếu ' + sh.qty, 'bad')}<div class="small muted">${sh.orders.map(o => `<a href="#shop/o/${o.id}">${o.code}</a>`).join(', ')}</div>` : '—'}</td>
-      ${inv ? `<td><div class="row"><button class="btn sm" onclick="productForm('${p.type}','${p.id}')">${icon('edit', 14)} Sửa</button><button class="btn sm" onclick="toggleProduct('${p.id}')">${p.active === false ? 'Bán lại' : 'Ngừng bán'}</button><button class="btn sm bad" onclick="deleteProduct('${p.id}')" title="Xóa">${icon('trash', 14)}</button></div></td>` : ''}</tr>`; }).join('')}</table></div>`;
+      ${inv ? `<td><div class="row"><button class="btn sm" onclick="productForm('${p.type}','${p.id}')">Sửa</button><button class="btn sm" onclick="toggleProduct('${p.id}')">${p.active === false ? 'Bán lại' : 'Ngừng bán'}</button><button class="btn sm bad" onclick="deleteProduct('${p.id}')" title="Xóa">${icon('trash', 14)}</button></div></td>` : ''}</tr>`; }).join('')}</table></div>`;
 }
 function shortBanner() {
   const m = Object.entries(shortages()); if (!m.length) return '';
@@ -453,7 +453,7 @@ function deleteProduct(id) {
   confirmDelete('sản phẩm "' + esc(p.name) + '"', () => { DB.products = DB.products.filter(x => x.id !== id); audit('Xóa sản phẩm', p.name); });
 }
 function shopLots() {
-  return `<div class="row end" style="margin-bottom:8px"><button class="btn pri" onclick="lotForm()">${icon('plus', 15)} Nhập lô hàng</button></div>
+  return `<div class="row end" style="margin-bottom:8px"><button class="btn pri" onclick="lotForm()">Nhập lô hàng</button></div>
     <div class="tw"><table class="t"><tr><th>Ngày nhập</th><th>Sản phẩm</th><th>Số lượng nhập</th><th>Còn lại</th><th>Giá nhập / cái</th><th>Tổng tiền nhập</th></tr>
     ${DB.lots.slice().sort((a, b) => b.date - a.date).map(l => `<tr><td>${fd(l.date)}</td><td>${esc(pname(l.pid))}</td><td>${l.qty}</td><td>${l.remaining}</td><td>${money(l.cost)}</td><td>${money(l.cost * l.qty)}</td></tr>`).join('')}</table></div>`;
 }
@@ -483,12 +483,12 @@ function orderActions(o) {
   const a = [];
   wfActions(o).forEach((x, i) => {
     const s = wfStep(o), vote = s.mode === 'vote' || x.kind === 'tie', who = x.kind === 'deleg' ? ' thay ' + esc(uname(x.nominal)) : '';
-    a.push(`<button class="btn sm ok" onclick="wfDo('order','${o.id}',${i},'ok')" ${orderShort(o).length ? 'title="Đơn đang thiếu hàng: vẫn duyệt được, kho đã được báo nhập thêm"' : ''}>${icon('check', 14)}${vote ? 'Đồng ý' : 'Duyệt'}${who}</button>`);
+    a.push(`<button class="btn sm ok" onclick="wfDo('order','${o.id}',${i},'ok')" ${orderShort(o).length ? 'title="Đơn đang thiếu hàng: vẫn duyệt được, kho đã được báo nhập thêm"' : ''}>${vote ? 'Đồng ý' : 'Duyệt'}${who}</button>`);
     a.push(`<button class="btn sm" onclick="orderReject('${o.id}',${i})">${vote ? 'Phản đối' : REJ_LABEL[s.onReject || 'end']}</button>`);
   });
   if (orderLocked(o)) return a.join(' ') + '<span class="small muted">Đã thu đủ tiền · cần sửa thì liên hệ hỗ trợ</span>';
   if (can('order.approve') && o.approval === 'da_duyet' && o.seller !== ME.id && ['cho_nhat', 'cho_lay'].includes(o.status)) a.push(`<button class="btn sm" onclick="returnOrder('${o.id}')">Trả lại để sửa</button>`);
-  if (canSellerEdit(o) || (canHcEdit(o) && o.seller !== ME.id)) a.push(`<button class="btn sm" onclick="orderForm('${o.id}')">${icon('edit', 14)}${o.seller === ME.id ? 'Sửa' : 'Sửa hộ'}</button>`);
+  if (canSellerEdit(o) || (canHcEdit(o) && o.seller !== ME.id)) a.push(`<button class="btn sm" onclick="orderForm('${o.id}')">${o.seller === ME.id ? 'Sửa' : 'Sửa hộ'}</button>`);
   if (o.seller === ME.id && o.approval === 'da_duyet') a.push(`<button class="btn sm" onclick="requestOrderEdit('${o.id}')">Yêu cầu HC sửa</button>`);
   if (o.seller === ME.id && o.approval !== 'da_duyet') a.push(`<button class="btn sm bad" onclick="deleteOrder('${o.id}')">Xóa</button>`);
   return a.join(' ');
@@ -606,15 +606,15 @@ function deliverCustomer(id) {
 // Nút giao nhận: xác nhận to, từ chối nhỏ. big = trang chi tiết đơn; nhỏ gọn ở danh sách
 function delivActions(o, big) {
   if (o.approval !== 'da_duyet') return '';
-  const B = (fn, label, ic = 'check') => `<button class="btn pri ${big ? 'lg' : 'sm'}" onclick="${fn}('${o.id}')">${icon(ic, big ? 16 : 14)}${label}</button>`;
+  const B = (fn, label) => `<button class="btn pri ${big ? 'lg' : 'sm'}" onclick="${fn}('${o.id}')">${label}</button>`;
   const small = (fn, label) => `<a class="small linkbad" onclick="${fn}('${o.id}')">${label}</a>`;
   const out = [];
   if (canPack(o)) out.push(B('packOrder', 'Đã đóng gói, báo TNV đến lấy'));
   if (o.status === 'cho_lay') { if (isTnvSide(o)) out.push(B('handClaim', 'Tôi đã nhận hàng')); else if (isHcSide(o)) out.push(B('handClaim', 'Đã giao hàng cho TNV')); }
   if (canAnswer(o)) out.push(B('handConfirm', o.handover.side === 'tnv' ? 'Xác nhận đã giao cho TNV' : 'Xác nhận tôi đã nhận hàng'), small('handReject', 'Từ chối'));
   if (o.status === 'cho_xn' && o.handover.uid === ME.id) out.push(`<span class="small muted">Chờ ${o.handover.side === 'tnv' ? 'Hậu cần' : esc(uname(o.seller))} xác nhận</span>`, small('handWithdraw', 'Rút lại'));
-  if (o.status === 'tranh_chap' && isHcSide(o)) out.push(B('handReopen', 'Mở lại bàn giao', 'edit'));
-  if (o.status === 'da_nhan' && isTnvSide(o)) out.push(B('deliverCustomer', 'Đã giao cho khách', 'check'));
+  if (o.status === 'tranh_chap' && isHcSide(o)) out.push(B('handReopen', 'Mở lại bàn giao'));
+  if (o.status === 'da_nhan' && isTnvSide(o)) out.push(B('deliverCustomer', 'Đã giao cho khách'));
   return out.join(' ');
 }
 const D_STEPS = [['cho_nhat', 'Nhặt & đóng gói'], ['cho_lay', 'Chờ TNV lấy'], ['cho_xn', 'Bàn giao (2 bên xác nhận)'], ['da_nhan', 'TNV đã nhận'], ['da_giao', 'Đã giao khách']];
@@ -693,7 +693,7 @@ function orderForm(id) {
   ORDER_LINES = lines.length; ORDER_EDIT = o;
   const d = o && orderDebt(o), lockPaid = d && d.payments.length;
   modal(o ? `Sửa đơn ${o.code}${o.seller !== ME.id ? ' (Hậu cần sửa hộ)' : ''}` : 'Tạo đơn hàng', `<div class="grid g3"><div><label>Khách hàng</label><input id="of_c" value="${esc(o ? o.customer : '')}"></div><div><label>Số điện thoại</label><input id="of_ph" value="${esc(o ? o.phone || '' : '')}"></div><div><label>Địa chỉ</label><input id="of_a" value="${esc(o ? o.address : '')}"></div></div>
-    <label>Sản phẩm</label><div id="of_lines">${lines.map((l, i) => orderLine(i, l, o)).join('')}</div><a onclick="addOrderLine()">${icon('plus', 14)} Thêm sản phẩm</a>
+    <label>Sản phẩm</label><div id="of_lines">${lines.map((l, i) => orderLine(i, l, o)).join('')}</div><button class="btn sm" onclick="addOrderLine()">Thêm sản phẩm</button>
     <div class="ototal"><span>Tổng tiền đơn hàng<small id="of_cnt"></small></span><b id="of_total"></b></div>
     <div class="grid g2" style="margin-top:6px"><div><label>Ghi chú giao hàng</label><input id="of_n" value="${esc(o ? o.note || '' : '')}" placeholder="VD: gọi trước khi giao"></div><div><label>Thuộc chiến dịch (tiền thu tính cho chiến dịch đó)</label><select id="of_camp"><option value="">(không, tiền vào Quỹ bán hàng)</option>${opts(campOpts(), o ? o.campaignId : myKpiCamp())}</select></div></div>
     ${chk('of_paid', o ? o.paid : false, 'Đã thu tiền của khách', lockPaid ? 'disabled' : '')}
@@ -762,7 +762,7 @@ function shopWaves() {
   const el = waveEligible(), wait = DB.orders.filter(o => o.approval === 'da_duyet' && o.status === 'cho_nhat' && orderShort(o).length);
   return `${wait.length ? `<div class="note warn small">${wait.length} đơn đã duyệt nhưng đang thiếu hàng (${wait.map(o => o.code).join(', ')}), chưa gom vào đợt được. Nhập lô mới ở tab Lô hàng để bù.</div>` : ''}
     <div class="row between" style="margin-bottom:12px"><p class="small muted" style="margin:0">${el.length} đơn đã duyệt, đủ hàng, chờ nhặt và chưa vào đợt nào. Gom thành đợt để nhặt một lần; đóng gói xong thì báo TNV từng đơn hoặc cả đợt. Đơn lẻ cũng đóng gói được ngay ở trang chi tiết đơn.</p>
-    <button class="btn pri" onclick="waveForm()" ${el.length ? '' : 'disabled'}>${icon('plus', 15)} Tạo đợt nhặt hàng</button></div>
+    <button class="btn pri" onclick="waveForm()" ${el.length ? '' : 'disabled'}>Tạo đợt nhặt hàng</button></div>
     <div class="tw"><table class="t"><tr><th>Mã đợt</th><th>Số đơn</th><th>Tổng số món</th><th>Tạo bởi</th><th>Trạng thái</th><th></th></tr>
     ${DB.waves.slice().sort((a, b) => b.at - a.at).map(w => { const os = waveOrders(w); return `<tr><td><a href="#shop/w/${w.id}"><b>${w.code}</b></a>${w.note ? `<div class="small muted">${esc(w.note)}</div>` : ''}</td><td>${os.length}</td>
       <td>${sumLines(os.flatMap(o => o.items.flatMap(i => explode(i.pid, i.qty)))).reduce((s, l) => s + l.qty, 0)}</td><td class="small">${esc(uname(w.creator))} · ${fdt(w.at)}</td><td>${tag(...W_STATUS[w.status])}</td><td><a class="btn sm" href="#shop/w/${w.id}">Mở</a></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Chưa có đợt nào</td></tr>'}</table></div>`;
@@ -788,12 +788,12 @@ function waveDetail(w) {
   return `<a class="back" href="#shop/waves">Đợt nhặt hàng</a><div class="row between" style="margin-top:8px"><h1>${w.code}</h1>${tag(...W_STATUS[w.status])}</div>
     <p class="sub">${ok.length} đơn · tạo bởi ${esc(uname(w.creator))} ${fdt(w.at)}${w.note ? ' · ' + esc(w.note) : ''}${w.doneAt ? ` · xong lúc ${fdt(w.doneAt)} bởi ${esc(uname(w.doneBy))}` : ''}</p>
     ${bad.length ? `<div class="note warn small">${bad.map(o => o.code).join(', ')} không còn ở trạng thái đã duyệt (bị trả lại hoặc từ chối), không nhặt các đơn này.</div>` : ''}
-    <div class="row" style="margin-bottom:14px">${w.status === 'dang_nhat' ? `<button class="btn pri" onclick="waveDone('${w.id}')">${icon('check', 15)} Đóng gói xong cả đợt, báo TNV (${ok.filter(o => o.status === 'cho_nhat').length} đơn)</button><button class="btn" onclick="waveCancel('${w.id}')">Hủy đợt</button>` : ''}<button class="btn" onclick="printWave('${w.id}')">In danh sách nhặt + phiếu đóng gói</button></div>
+    <div class="row" style="margin-bottom:14px">${w.status === 'dang_nhat' ? `<button class="btn pri" onclick="waveDone('${w.id}')">Đóng gói xong cả đợt, báo TNV (${ok.filter(o => o.status === 'cho_nhat').length} đơn)</button><button class="btn" onclick="waveCancel('${w.id}')">Hủy đợt</button>` : ''}<button class="btn" onclick="printWave('${w.id}')">In danh sách nhặt + phiếu đóng gói</button></div>
     <div class="grid g2"><div class="card"><h2>Danh sách nhặt hàng (tổng)</h2><p class="small muted">Lấy lô nhập cũ trước. Combo đã tách thành từng món.</p>
       <table class="t"><tr><th style="width:40px"></th><th>Món</th><th>Tổng SL</th><th>Lấy từ</th></tr>${pick.map(l => `<tr><td><input type="checkbox" style="width:auto"></td><td>${esc(pname(l.pid))}</td><td><b>${l.qty}</b></td><td class="small muted">${lotTxt(l.pid)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Trống</td></tr>'}</table></div>
     <div class="card"><h2>Đóng gói từng đơn</h2><p class="small muted">Đơn nào đóng xong thì bấm ngay để báo TNV đó, hoặc bấm nút cả đợt ở trên.</p>${ok.map(o => { const pk = sumLines(o.items.flatMap(i => explode(i.pid, i.qty))); return `<div class="mcard"><div class="row between"><a href="#shop/o/${o.id}"><b>${o.code}</b></a>${tag(...O_STATUS[o.status])}</div>
         <div class="small">${esc(o.customer)} · ${esc(o.phone || '')} · ${esc(o.address)}${o.note ? '<br>Ghi chú: ' + esc(o.note) : ''}</div><div class="small" style="margin-top:6px">${pk.map(l => `${l.qty} × ${esc(pname(l.pid))}`).join(' · ')}</div>
-        <div class="row between" style="margin-top:8px">${canPack(o) ? `<button class="btn pri sm" onclick="packOrder('${o.id}')">${icon('check', 14)}Đã đóng gói, báo TNV</button>` : '<span></span>'}${w.status === 'dang_nhat' && o.status === 'cho_nhat' ? `<a class="small" onclick="waveRemove('${w.id}','${o.id}')">Bỏ đơn khỏi đợt</a>` : ''}</div></div>`; }).join('')}</div></div>`;
+        <div class="row between" style="margin-top:8px">${canPack(o) ? `<button class="btn pri sm" onclick="packOrder('${o.id}')">Đã đóng gói, báo TNV</button>` : '<span></span>'}${w.status === 'dang_nhat' && o.status === 'cho_nhat' ? `<a class="small" onclick="waveRemove('${w.id}','${o.id}')">Bỏ đơn khỏi đợt</a>` : ''}</div></div>`; }).join('')}</div></div>`;
 }
 function waveDone(id) {
   const w = DB.waves.find(x => x.id === id), os = waveOrders(w).filter(o => canPack(o));
@@ -819,7 +819,7 @@ function shopDebts() {
     ${all ? debtSummaryTable() : ''}
     ${pend.length ? `<div class="card"><h2>Chờ xác nhận (${pend.length})</h2><div class="tw"><table class="t"><tr><th>TNV</th><th>Đơn</th><th>Số tiền nộp</th><th>Báo lúc</th><th></th></tr>
       ${pend.map(({ d, p }) => { const o = DB.orders.find(x => x.id === d.orderId); return `<tr><td>${esc(user(d.uid) ? uname(d.uid) : (d.orphanName || '?') + ' (đã xóa)')}</td><td>${o ? o.code : '—'}</td><td><b>${money(p.amount)}</b></td><td class="small">${fdt(p.at)}</td>
-        <td><div class="row"><button class="btn sm ok" onclick="confirmPayment('${d.id}','${p.id}',true)">${icon('check', 14)}Đã nhận tiền</button><button class="btn sm bad" onclick="confirmPayment('${d.id}','${p.id}',false)">Chưa nhận</button></div></td></tr>`; }).join('')}</table></div></div>` : ''}
+        <td><div class="row"><button class="btn sm ok" onclick="confirmPayment('${d.id}','${p.id}',true)">Đã nhận tiền</button><button class="btn sm bad" onclick="confirmPayment('${d.id}','${p.id}',false)">Chưa nhận</button></div></td></tr>`; }).join('')}</table></div></div>` : ''}
     ${all ? '<h2>Tất cả khoản nợ theo đơn</h2>' : ''}<div class="tw"><table class="t"><tr><th>TNV</th><th>Đơn</th><th>Tiền đơn</th><th>Đã trả (xác nhận)</th><th>Chờ xác nhận</th><th>Còn nợ</th><th>Trạng thái</th><th></th></tr>
     ${list.map(d => { const o = DB.orders.find(x => x.id === d.orderId); return `<tr><td>${user(d.uid) ? `<a href="#shop/debt/${d.uid}">${esc(uname(d.uid))}</a>` : esc(d.orphanName || '?') + ' ' + tag('Nợ treo', 'bad')}</td><td>${o ? `<a href="#shop/o/${o.id}">${o.code}</a><div class="small muted">${esc(o.customer)}</div>` : '—'}</td><td>${money(d.amount)}</td><td>${money(debtPaid(d))}</td><td>${debtPending(d) ? money(debtPending(d)) : '—'}</td><td><b>${money(debtLeft(d))}</b></td><td>${st(d)}</td>
       <td>${d.uid === ME.id && debtLeft(d) - debtPending(d) > 0 ? `<button class="btn sm pri" onclick="payDebt('${d.id}')">Báo trả</button>` : ''} ${d.payments.length ? `<a class="small" onclick="debtHistory('${d.id}')">Lịch sử</a>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">Không có công nợ</td></tr>'}</table></div>`;
@@ -964,7 +964,7 @@ function finDash() {
   const byBan = BANS.map(bn => [bn, apChi.filter(x => x.ban === bn).reduce((s, x) => s + x.amount, 0)]).filter(r => r[1] > 0).sort((a, c) => c[1] - a[1]);
   const byCamp = DB.campaigns.filter(c => c.term === DB.term).map(c => [c.name, apChi.filter(x => x.campaignId === c.id).reduce((s, x) => s + x.amount, 0), c.id]).concat([['Không gắn chiến dịch', apChi.filter(x => !x.campaignId).reduce((s, x) => s + x.amount, 0), '']]).filter(r => r[1] > 0).sort((a, c) => c[1] - a[1]);
   const lbl = RANGES_FIN.find(r => r[0] === f.range)[1].toLowerCase();
-  return `<div class="filters"><select onchange="UI.fd.range=this.value;render()">${opts(RANGES_FIN, f.range)}</select><span class="small muted">Thu, chi tính theo giao dịch sổ quỹ đã xác nhận.</span><span style="flex:1"></span>${can('dues.confirm') ? `<button class="btn sm pri" onclick="collectionForm()">${icon('plus', 14)} Tạo khoản thu</button>` : ''}${canTransfer() ? `<button class="btn sm" onclick="transferForm()">Chuyển / cấp tiền</button>` : ''}</div>
+  return `<div class="filters"><select onchange="UI.fd.range=this.value;render()">${opts(RANGES_FIN, f.range)}</select><span class="small muted">Thu, chi tính theo giao dịch sổ quỹ đã xác nhận.</span><span style="flex:1"></span>${can('dues.confirm') ? `<button class="btn sm pri" onclick="collectionForm()">Tạo khoản thu</button>` : ''}${canTransfer() ? `<button class="btn sm" onclick="transferForm()">Chuyển / cấp tiền</button>` : ''}</div>
     <div class="grid g4" style="margin-bottom:14px">
       ${statTile('Tổng tiền (mặt + NH)', money(b.cash + b.bank), `Tiền mặt ${money(b.cash)} · NH ${money(b.bank)}`, "location.hash='#finance/ledger'")}
       ${statTile('Quỹ chi hội', money(fundTotal()), `trong đó quỹ TNV đóng ${money(potBal('quy:tnv'))}`, "location.hash='#finance/pots'", 'ok')}

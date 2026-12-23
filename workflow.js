@@ -180,7 +180,7 @@ function wfPanelHtml(d, cat) {
     ${t ? `<p class="small">Phiếu: <b>${t.yes}</b> đồng ý · <b>${t.no}</b> phản đối / ${t.total} người. Đạt khi đồng ý > ${t.pct}%.${t.tie ? ' <b>Đang hòa</b>, chờ người phá hòa.' : ''}</p>` : ''}
     ${ac.length ? `<label>Ghi chú${s.onReject !== 'end' ? ' (bắt buộc khi trả lại)' : ''}</label><input id="wf_note" placeholder="Không bắt buộc khi duyệt">
       <div class="row" style="margin-top:10px">${ac.map((a, i) => { const vote = s.mode === 'vote' || a.kind === 'tie', who = a.kind === 'deleg' ? ' thay ' + esc(uname(a.nominal)) : a.kind === 'tie' ? ' (phá hòa)' : '';
-        return `<button class="btn ok" onclick="wfDo('${cat}','${d.id}',${i},'ok')">${icon('check', 15)}${vote ? 'Đồng ý' : 'Duyệt'}${who}</button><button class="btn bad" onclick="wfDo('${cat}','${d.id}',${i},'no')">${icon('x', 15)}${vote ? 'Phản đối' : REJ_LABEL[s.onReject || 'end']}${who}</button>`; }).join('')}</div>`
+        return `<button class="btn ok" onclick="wfDo('${cat}','${d.id}',${i},'ok')">${vote ? 'Đồng ý' : 'Duyệt'}${who}</button><button class="btn bad" onclick="wfDo('${cat}','${d.id}',${i},'no')">${vote ? 'Phản đối' : REJ_LABEL[s.onReject || 'end']}${who}</button>`; }).join('')}</div>`
       : '<p class="muted small">Bạn không có thao tác ở bước này.</p>'}`;
 }
 function wfDo(cat, id, i, res) {
@@ -212,16 +212,16 @@ VIEWS.workflows = {
 function wfList() {
   const types = Object.keys(BUILTIN_TYPES).concat(DB.docTypes.map(t => t.id));
   return `<div class="row between" style="margin-bottom:12px"><p class="small muted" style="margin:0">Một loại giấy tờ có thể có nhiều quy trình theo điều kiện (số tiền, ban, mua khẩn cấp…). Nhiều quy trình cùng khớp thì dùng quy trình có thứ tự nhỏ nhất.</p>
-    <button class="btn pri" onclick="wfEdit()">${icon('plus', 15)} Tạo quy trình</button></div>` + types.map(t => {
+    <button class="btn pri" onclick="wfEdit()">Tạo quy trình</button></div>` + types.map(t => {
     const ws = DB.workflows.filter(w => w.docType === t).sort((a, b) => a.priority - b.priority);
     const hasAll = ws.some(w => w.active && wfCondText(w) === 'Mọi trường hợp');
-    return `<div class="card"><div class="row between"><h2 style="margin:0">${esc(docTypeName(t))}</h2><div class="row">${BUILTIN_TYPES[t] ? tag('Có sẵn') : tag('Tự tạo', 'pri')}<button class="btn sm" onclick="wfEdit(null,'${t}')">${icon('plus', 14)} Thêm quy trình</button></div></div>
+    return `<div class="card"><div class="row between"><h2 style="margin:0">${esc(docTypeName(t))}</h2><div class="row">${BUILTIN_TYPES[t] ? tag('Có sẵn') : tag('Tự tạo', 'pri')}<button class="btn sm" onclick="wfEdit(null,'${t}')">Thêm quy trình</button></div></div>
       ${hasAll ? '' : '<div class="note warn small">Chưa có quy trình đang bật áp dụng cho mọi trường hợp: giấy tờ không khớp điều kiện nào sẽ do Super Admin duyệt.</div>'}
       <div class="tw" style="margin-top:10px"><table class="t"><tr><th>Thứ tự</th><th>Tên quy trình</th><th>Áp dụng khi</th><th>Các bước</th><th>Bật</th><th></th></tr>
       ${ws.map(w => `<tr><td>${w.priority}</td><td><b>${esc(w.name)}</b><div class="small muted">Phiên bản ${w.version} · sửa bởi ${esc(uname(w.updatedBy))} ${fd(w.updatedAt)}</div></td><td class="small">${esc(wfCondText(w))}</td>
         <td class="small">${w.steps.map((s, i) => `<div>${i + 1}. <b>${esc(s.name)}</b>: ${esc(approverText(s))}</div>`).join('')}</td>
         <td><label class="switch"><input type="checkbox" ${w.active ? 'checked' : ''} onchange="toggleWf('${w.id}',this.checked)"><span></span></label></td>
-        <td><div class="row"><button class="btn sm" onclick="wfEdit('${w.id}')">${icon('edit', 14)} Sửa</button><button class="btn sm" onclick="dupWf('${w.id}')">Nhân bản</button><button class="btn sm bad" onclick="delWf('${w.id}')">${icon('trash', 14)}</button></div></td></tr>`).join('')
+        <td><div class="row"><button class="btn sm" onclick="wfEdit('${w.id}')">Sửa</button><button class="btn sm" onclick="dupWf('${w.id}')">Nhân bản</button><button class="btn sm bad" onclick="delWf('${w.id}')">${icon('trash', 14)}</button></div></td></tr>`).join('')
         || '<tr><td colspan="6" class="muted">Chưa có quy trình</td></tr>'}</table></div></div>`;
   }).join('');
 }
@@ -257,7 +257,7 @@ function wfEdit(id, dt) {
       <div><label>Gắn chiến dịch</label><select onchange="WFE.cond.campaign=this.value;wfePrev()">${opts([['', 'Bất kỳ'], ['yes', 'Có gắn'], ['no', 'Không gắn']], WFE.cond.campaign)}</select></div></div>
     <label>Chỉ áp dụng cho ban (không chọn là mọi ban)</label><div class="row">${BANS.map(b => `<label class="chk"><input type="checkbox" ${WFE.cond.bans.includes(b) ? 'checked' : ''} onchange="wfeBan('${b}',this.checked)">${esc(b)}</label>`).join('')}</div>
     <h3>Các bước duyệt</h3><div id="wfe_steps"></div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" onclick="WFE.steps.push(newStep());wfeRender()">${icon('plus', 14)} Thêm bước</button><span class="small muted">Thêm nhanh:</span>
+    <div class="row" style="margin-top:8px"><button class="btn sm" onclick="WFE.steps.push(newStep());wfeRender()">Thêm bước</button><span class="small muted">Thêm nhanh:</span>
       <button class="btn sm" onclick="WFE.steps.push(WF_TPL.lead());wfeRender()">TB/PB ban duyệt</button><button class="btn sm" onclick="WFE.steps.push(WF_TPL.tbtc());wfeRender()">TBTC kiểm tra</button><button class="btn sm" onclick="WFE.steps.push(WF_TPL.btt());wfeRender()">BTT bỏ phiếu</button></div>
     <h3>Xem trước</h3><div id="wfe_prev"></div>
     ${chk('wfe_active', WFE.active, 'Bật quy trình này')}`,
@@ -331,13 +331,13 @@ function wfePrev() {
 // ----- Loại đề xuất tự tạo (form + quy trình) -----
 function wfTypes() {
   return `<div class="row between" style="margin-bottom:12px"><p class="small muted" style="margin:0">Tạo loại đề xuất mới (mượn đồ, xin vắng, mua đồng phục…): tự thiết kế form, rồi gắn quy trình duyệt ở tab "Quy trình duyệt". Loại tự tạo chỉ có kết quả duyệt hoặc từ chối, không tự ghi sổ quỹ hay trừ kho.</p>
-    <button class="btn pri" onclick="typeEdit()">${icon('plus', 15)} Tạo loại đề xuất</button></div>
+    <button class="btn pri" onclick="typeEdit()">Tạo loại đề xuất</button></div>
     <div class="tw"><table class="t"><tr><th>Loại đề xuất</th><th>Mã</th><th>Các trường</th><th>Quy trình</th><th>Đã gửi</th><th>Bật</th><th></th></tr>
     ${DB.docTypes.map(t => { const ws = DB.workflows.filter(w => w.docType === t.id), n = DB.requests.filter(r => r.typeId === t.id).length;
       return `<tr><td><b>${esc(t.name)}</b><div class="small muted">${esc(t.desc || '')}</div></td><td><span class="code">${esc(t.prefix)}-${DB.term}-…</span></td>
         <td class="small">${t.fields.map(f => esc(f.label) + (f.required ? ' *' : '')).join(', ')}</td><td class="small">${ws.map(w => esc(w.name) + (w.active ? '' : ' (tắt)')).join('<br>') || tag('Chưa có: Super Admin duyệt', 'warn')}</td><td>${n}</td>
         <td><label class="switch"><input type="checkbox" ${t.active ? 'checked' : ''} onchange="toggleType('${t.id}',this.checked)"><span></span></label></td>
-        <td><div class="row"><button class="btn sm" onclick="typeEdit('${t.id}')">${icon('edit', 14)} Sửa form</button><button class="btn sm" onclick="wfEdit(null,'${t.id}')">Thêm quy trình</button><button class="btn sm bad" onclick="delType('${t.id}')">${icon('trash', 14)}</button></div></td></tr>`; }).join('')
+        <td><div class="row"><button class="btn sm" onclick="typeEdit('${t.id}')">Sửa form</button><button class="btn sm" onclick="wfEdit(null,'${t.id}')">Thêm quy trình</button><button class="btn sm bad" onclick="delType('${t.id}')">${icon('trash', 14)}</button></div></td></tr>`; }).join('')
       || '<tr><td colspan="7" class="muted">Chưa có loại đề xuất nào</td></tr>'}</table></div>`;
 }
 function toggleType(id, on) { const t = DB.docTypes.find(x => x.id === id); t.active = on; audit(on ? 'Bật loại đề xuất' : 'Tắt loại đề xuất', t.name); save(); render(); }
@@ -353,7 +353,7 @@ function typeEdit(id) {
   modal(id ? 'Sửa loại đề xuất' : 'Tạo loại đề xuất', `<div class="grid g3"><div><label>Tên loại đề xuất</label><input id="ty_name" value="${esc(t.name)}" placeholder="VD: Đề xuất mượn đồ"></div>
     <div><label>Tiền tố mã (2–6 chữ in hoa)</label><input id="ty_prefix" value="${esc(t.prefix)}" placeholder="MUON" ${id ? 'disabled' : ''}></div><div><label>Mô tả ngắn</label><input id="ty_desc" value="${esc(t.desc || '')}"></div></div>
     <h3>Các trường của form <span class="small muted">(trường "Số tiền" đầu tiên được dùng để xét điều kiện quy trình)</span></h3><div id="fb"></div>
-    <button class="btn sm" onclick="FB.push({id:nid('f'),label:'',type:'text',required:false,options:[]});fbRender()">${icon('plus', 14)} Thêm trường</button>
+    <button class="btn sm" onclick="FB.push({id:nid('f'),label:'',type:'text',required:false,options:[]});fbRender()">Thêm trường</button>
     ${id ? '' : '<div class="note small">Tạo xong, hệ thống tự thêm quy trình mặc định "Trưởng/Phó ban duyệt". Sửa ở tab Quy trình duyệt.</div>'}
     ${chk('ty_active', t.active, 'Cho phép gửi loại đề xuất này')}`,
     [{ label: id ? 'Lưu' : 'Tạo', run() {
@@ -422,7 +422,7 @@ VIEWS.requests = {
     const todo = DB.requests.filter(x => wfActions(x).length), mine = DB.requests.filter(x => x.creator === ME.id), all = DB.requests.filter(termVisible).filter(x => requestVisible(x));
     const tab = ['todo', 'mine', 'all'].includes(PARAM) ? PARAM : todo.length ? 'todo' : 'mine';
     const list = { todo, mine, all }[tab].slice().sort((a, b) => b.at - a.at);
-    return `<div class="row between"><div><h1>Đề xuất & xin phép</h1><p class="sub">Mượn đồ, xin vắng, đề xuất mua sắm… Mỗi loại đi theo quy trình duyệt riêng do Admin cấu hình.</p></div><button class="btn pri" onclick="newRequest()">${icon('plus', 15)} Tạo đề xuất</button></div>${requestDash(todo, mine, all)}
+    return `<div class="row between"><div><h1>Đề xuất & xin phép</h1><p class="sub">Mượn đồ, xin vắng, đề xuất mua sắm… Mỗi loại đi theo quy trình duyệt riêng do Admin cấu hình.</p></div><button class="btn pri" onclick="newRequest()">Tạo đề xuất</button></div>${requestDash(todo, mine, all)}
       <div class="tabs">${[['todo', `Cần tôi duyệt (${todo.length})`], ['mine', `Của tôi (${mine.length})`], ['all', `Tôi xem được (${all.length})`]].map(t => `<a href="#requests/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>
       <div class="tw"><table class="t"><tr><th>Mã</th><th>Loại</th><th>Tiêu đề</th><th>Người gửi</th><th>Trạng thái</th><th>Gửi lúc</th><th></th></tr>
       ${list.map(x => `<tr><td style="white-space:nowrap"><a href="#requests/${x.id}">${x.code}</a></td><td class="small">${esc(rType(x).name)}</td><td>${esc(x.title)}</td><td>${esc(uname(x.creator))}<div class="small muted">${esc(x.ban)}</div></td>
@@ -481,7 +481,7 @@ function requestDetail(r) {
     ${wfFlowHtml(r)}
     <div class="grid g2"><div class="card"><h2>${esc(t.name)}</h2><p class="small muted">Gửi bởi ${esc(uname(r.creator))} (${esc(r.ban)}) · ${fdt(r.at)}</p>
       <div class="report" style="border:0;padding:0"><dl>${t.fields.map(q => `<dt>${esc(q.label)}</dt><dd>${esc(fieldText(q, r.answers[q.id])) || '<span class="muted">—</span>'}</dd>`).join('')}</dl></div>
-      ${r.status === 'tra_lai' ? `<div class="note warn small">Bị trả lại: ${esc(r.returnNote || '')}</div>${mine ? `<button class="btn pri" onclick="reqForm('${r.typeId}','${r.id}')">${icon('edit', 15)} Sửa và gửi lại</button>` : ''}` : ''}
+      ${r.status === 'tra_lai' ? `<div class="note warn small">Bị trả lại: ${esc(r.returnNote || '')}</div>${mine ? `<button class="btn pri" onclick="reqForm('${r.typeId}','${r.id}')">Sửa và gửi lại</button>` : ''}` : ''}
       ${mine && r.status === 'cho_duyet' ? `<button class="btn bad sm" onclick="cancelRequest('${r.id}')">Hủy đề xuất</button>` : ''}</div>
     <div class="card"><h2>Xử lý</h2>${wfPanelHtml(r, 'request')}</div></div>${wfLogHtml(r)}`;
 }

@@ -36,7 +36,7 @@ VIEWS.dashboard = {
     const myDebt = DB.debts.filter(d => d.uid === ME.id).reduce((s, d) => s + debtLeft(d), 0);
     if (myDebt) todo.push(`<li>Bạn còn nợ <b>${money(myDebt)}</b> tiền hàng. <a href="#shop/debt/${ME.id}">Xem chi tiết công nợ</a></li>`);
     const cps = DB.complaints.filter(k => complaintVisible(k) && ['moi', 'dang_trao_doi'].includes(k.status) && k.from !== ME.id).length;
-    if (cps && (isLeader() || isAdmin())) todo.push(`<li><a href="#complaints">${cps} khiếu nại</a> đang mở</li>`);
+    if (cps) todo.push(`<li><a href="#complaints">${cps} khiếu nại</a> đang mở</li>`);
     if (modOk('campaigns')) DB.events.filter(e => regOpen(e) && !e.regs.some(r => r.uid === ME.id)).sort((a, b) => a.start - b.start).slice(0, 3)
       .forEach(e => todo.push(`<li>Sự kiện <a href="#events/${e.id}">${esc(e.name)}</a> nhận đăng ký${e.deadline > now ? ' đến ' + fdt(e.deadline) : ' (đã quá hạn, sẽ gắn cờ muộn)'}</li>`));
     DB.events.filter(e => e.regs.some(r => r.uid === ME.id)).forEach(e => {
@@ -135,7 +135,7 @@ VIEWS.members = {
       return ov.length ? ' ' + tag([a && '+' + a, r && '−' + r].filter(Boolean).join(' ') + ' quyền', 'pri') : '';
     };
     return `<div class="row between"><div><h1>Nhân sự</h1><p class="sub">${list.length} / ${DB.users.length} thành viên</p></div>
-      ${can('user.create') ? `<button class="btn pri" onclick="memberForm()">${icon('plus', 15)} Tạo tài khoản</button>` : ''}</div>${membersDash()}
+      ${can('user.create') ? `<button class="btn pri" onclick="memberForm()">Tạo tài khoản</button>` : ''}</div>${membersDash()}
       <div class="filters"><input placeholder="Tìm tên, email, mã TNV" value="${esc(f.q)}" onchange="UI.mem.q=this.value;render()">
         <select onchange="UI.mem.ban=this.value;render()"><option value="">Tất cả ban</option>${opts(BANS, f.ban)}</select>
         <select onchange="UI.mem.role=this.value;render()"><option value="">Tất cả role</option>${opts(Object.entries(ROLES), f.role)}</select>
@@ -255,7 +255,7 @@ function permUsers() {
     ${DB.users.map(u => { const ov = activeOverrides(u); return `<tr><td>${esc(u.name)}</td><td class="small">${esc(u.ban)}</td>
       <td><select style="width:auto" ${u.role === 'SA' && ME.role !== 'SA' ? 'disabled' : ''} onchange="setRole('${u.id}',this.value)">${opts(roleOptions().concat(u.role === 'SA' && ME.role !== 'SA' ? [['SA', 'Super Admin']] : []), u.role)}</select></td>
       <td class="small">${ov.map(o => tag((o.type === 'add' ? '+ ' : '− ') + PERM[o.perm].label, o.type === 'add' ? 'ok' : 'bad')).join(' ') || '<span class="muted">Theo role</span>'}</td>
-      <td>${u.role === 'SA' ? '' : `<button class="btn sm" onclick="userPerms('${u.id}')">${icon('key', 14)} Tùy chỉnh quyền</button>`}</td></tr>`; }).join('')}</table></div>`;
+      <td>${u.role === 'SA' ? '' : `<button class="btn sm" onclick="userPerms('${u.id}')">Tùy chỉnh quyền</button>`}</td></tr>`; }).join('')}</table></div>`;
 }
 function setRole(id, role) {
   const u = user(id); const old = u.role; u.role = role; u.positions.push({ term: DB.term, role, ban: u.ban });
@@ -315,7 +315,7 @@ function revokeFromHistory(id) { const o = DB.overrides.find(x => x.id === id); 
 function permDelegation() {
   const now = Date.now();
   return `<div class="row between"><p class="sub" style="margin:0">CHT ủy quyền cho CHP, TB cho PB cùng ban duyệt thay trong một khoảng thời gian. Mọi thao tác duyệt thay ghi rõ người duyệt thực tế và danh nghĩa.</p>
-      ${isLeader() || isAdmin() ? `<button class="btn pri" onclick="delegationForm()">${icon('plus', 15)} Tạo ủy quyền</button>` : ''}</div>
+      ${isLeader() || isAdmin() ? `<button class="btn pri" onclick="delegationForm()">Tạo ủy quyền</button>` : ''}</div>
       <div class="tw" style="margin-top:12px"><table class="t"><tr><th>Người ủy quyền</th><th>Người nhận</th><th>Từ</th><th>Đến</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr>
       ${DB.delegations.map(g => `<tr><td>${esc(uname(g.from))} <span class="small muted">${user(g.from) ? user(g.from).role : ''}</span></td><td>${esc(uname(g.to))} <span class="small muted">${user(g.to) ? user(g.to).role : ''}</span></td>
       <td>${fdt(g.start)}</td><td>${fdt(g.end)}</td><td>${esc(g.note)}</td><td>${g.end < now ? tag('Hết hạn') : g.start > now ? tag('Chưa bắt đầu', 'warn') : tag('Đang hiệu lực', 'ok')}</td>

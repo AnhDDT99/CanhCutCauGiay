@@ -134,6 +134,8 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 
 ### 3.8 Khiếu nại / phản ánh
 - Gửi bất kỳ lúc nào; đối tượng chọn người (kể cả CHT/CHP) hoặc nhập text.
+- **Mời thêm người** (`k.extra`, `kInvite`): người đang xử lý mời bất kỳ ai, mức "cùng xử lý" hoặc "chỉ trao đổi"; người bị phản ánh chỉ được mời trao đổi; gỡ được. Người được mời đọc cả trao đổi cũ. Phản ánh ẩn danh thì danh sách mời vẫn có tên người gửi (tránh lộ do thiếu tên) và người gửi không tự xử lý được.
+- Trạng thái đổi bằng **nút** (Bắt đầu trao đổi, Xác nhận, Từ chối phải có lý do, Mở lại), không dùng ô chọn. Mọi thay đổi ghi vào khung trao đổi và báo cho tất cả người tham gia.
 - Ẩn danh với người bị phản ánh và người ngoài; **SA và CHT xem được danh tính thật**.
 - Cấp Ban → TB/PB xử lý, BTT không thấy trừ khi được add. Vượt cấp → BTT xử lý. SA/Admin thấy tất cả.
 - Trạng thái: **Mới tiếp nhận → Đang trao đổi → Đã xác nhận / Từ chối**. Có khung chat.
@@ -246,6 +248,8 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – **nút chỉ có chữ, không đặt dấu + hay biểu tượng trước chữ** (người dùng yêu cầu). Biểu tượng chỉ còn ở menu, thanh trên và nút không có chữ (đóng, xóa).
+- 23/12/2026 – khiếu nại: mời thêm người xử lý, trạng thái thành nút bấm (§3.8).
 - 23/12/2026 – phiếu tạo / sửa đơn và phiếu buổi gây quỹ hiện thành tiền từng dòng và **tổng tiền** ngay khi nhập (`orderSum`); sửa đơn giữ giá lúc đặt. Tạm thời **không ghi tiền ship** (người dùng quyết định).
 - 23/12/2026 – máy tính: bảng rộng hơn khung thì tự thu gọn, vẫn không vừa thì thành thẻ (`fitTables`). Dưới 1100 px dùng menu trượt và thanh dưới.
 - 23/12/2026 – bản v14.1, sửa điện thoại (≤ 860 px, kiểm tra tới 320 px): **không được có phần nào phải kéo ngang hay lòi ra ngoài**. Mọi bảng thành thẻ (kể cả bảng ma trận quyền: ô tích xếp lưới 4 cột); hơn 3 tab thì gộp thành ô chọn `.tabsel` (tạo trong `render()`); chữ trạng thái và nút được xuống dòng; khung thông báo nằm gọn màn hình. Khi kiểm tra phải đo từng phần tử so với `documentElement.clientWidth`, đừng dùng `innerWidth` (trình duyệt điện thoại tự nới `innerWidth` theo trang nên không phát hiện được tràn).

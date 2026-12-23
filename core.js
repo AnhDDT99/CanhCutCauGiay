@@ -375,7 +375,7 @@ function render() {
         <a class="iconbtn" onclick="toggleSide()" title="Thu gọn menu">${icon('menu', 20)}</a>
         <div class="search">${icon('search', 17)}<input id="gsearch" placeholder="${window.innerWidth > 1100 ? 'Tìm theo mã (ORD-, EXP-, EVT-…) hoặc tên' : 'Tìm kiếm'}" value="${esc(ROUTE === 'search' ? decodeURIComponent(PARAM) : '')}" onkeydown="if(event.key==='Enter')location.hash='#search/'+encodeURIComponent(this.value)"></div>
         <div class="sp"></div>
-        ${view.panel ? `<button class="btn ptoggle" onclick="togglePanel()" title="Ẩn hoặc hiện cột bên phải">${icon('layout', 19)} Đổi khung nhìn</button>` : ''}
+        ${view.panel ? `<button class="btn ptoggle" onclick="togglePanel()" title="Ẩn hoặc hiện cột bên phải">Đổi khung nhìn</button>` : ''}
         <a class="iconbtn themebtn" onclick="toggleTheme()" title="Đổi giao diện sáng / tối">${themeIcons()}</a>
         <div style="position:relative"><a class="iconbtn bell" onclick="toggleBell(event)" title="Thông báo">${icon('bell', 20)}${unread ? `<span class="cnt">${unread}</span>` : ''}</a><div id="bellbox"></div></div>
         <div class="me" onclick="location.hash='#profile'">${ava(ME)}<div class="nm">${esc(ME.name)}<small>${ROLES[ME.role]}</small></div></div>

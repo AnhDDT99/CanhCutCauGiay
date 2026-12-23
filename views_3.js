@@ -80,7 +80,7 @@ VIEWS.campaigns = {
     const c = camp(PARAM);
     if (c) return campDetail(c);
     const list = DB.campaigns.filter(termVisible).sort((a, b) => (a.status === 'completed') - (b.status === 'completed') || a.start - b.start);
-    return `<div class="row between"><div><h1>Chiến dịch & sự kiện</h1><p class="sub">Chiến dịch là khung lớn; bên trong có các sự kiện con để TNV đăng ký và điểm danh.</p></div>${can('campaign.create') ? `<button class="btn pri" onclick="campForm()">${icon('plus', 15)} Tạo chiến dịch</button>` : ''}</div>${campDash()}
+    return `<div class="row between"><div><h1>Chiến dịch & sự kiện</h1><p class="sub">Chiến dịch là khung lớn; bên trong có các sự kiện con để TNV đăng ký và điểm danh.</p></div>${can('campaign.create') ? `<button class="btn pri" onclick="campForm()">Tạo chiến dịch</button>` : ''}</div>${campDash()}
       <div class="grid g3">${list.map(c => { const evs = campEvents(c), mine = evs.filter(e => e.regs.some(r => r.uid === ME.id)).length; return `<div class="card ccard"><div class="row between"><span>${tag(...stateOf(c))}</span><span class="small muted">${c.code}</span></div>
         <h2 style="margin-top:8px"><a href="#campaigns/${c.id}">${esc(c.name)}</a></h2><div class="small muted">${icon('calendar', 14)} ${fd(c.start)} → ${fd(c.end)}${c.fundGoal && seesMoney() ? `<br>${icon('wallet', 14)} Mục tiêu gây quỹ ${money(c.fundGoal)}` : ''}</div>
         <div class="row" style="margin-top:10px"><span class="small">${evs.length ? evs.length + ' sự kiện' : 'Chưa có sự kiện con'}</span><span style="flex:1"></span>${mine ? tag(`Bạn đăng ký ${mine} sự kiện`, 'ok') : ''}</div>
@@ -96,14 +96,14 @@ function campDetail(c) {
     <a class="btn sm" href="#events/${e.id}">${reg || !regOpen(e) ? 'Xem' : 'Xem & đăng ký'}</a></div>`; };
   return `<a class="back" href="#campaigns">Danh sách chiến dịch</a>
     <div class="hero card"><div class="row between"><span>${tag(...stateOf(c))} <span class="small muted">${c.code}</span></span><div class="row">
-      ${canEditCamp(c) ? `<button class="btn sm" onclick="campForm('${c.id}')">${icon('edit', 14)} Sửa chiến dịch</button>` : ''}
+      ${canEditCamp(c) ? `<button class="btn sm" onclick="campForm('${c.id}')">Sửa chiến dịch</button>` : ''}
       ${canEditCamp(c) && c.status === 'open' ? `<button class="btn sm" onclick="completeCampaign('${c.id}')">Kết thúc chiến dịch</button>` : ''}
       ${canEditCamp(c) && c.status === 'completed' ? `<button class="btn sm" onclick="reopen('campaign','${c.id}')">Mở lại</button>` : ''}</div></div>
       <h1 class="htitle">${esc(c.name)}</h1>
       <div class="meta"><span>${icon('calendar', 14)} ${fdt(c.start)} → ${fdt(c.end)}</span><span>${icon('user', 14)} Tạo bởi ${esc(uname(c.creator))}</span>${c.fundGoal && seesMoney() ? `<span>${icon('wallet', 14)} Mục tiêu gây quỹ ${money(c.fundGoal)}</span>` : ''}</div>
       ${c.status === 'open' && n > c.end ? `<div class="note warn small">Chiến dịch đã qua giờ kết thúc. Nếu không ai bấm "Kết thúc", hệ thống tự chuyển sang đã kết thúc lúc ${fdt(c.end + 3 * DAY)}.</div>` : ''}</div>
     <div class="grid cgrid"><div>
-      <div class="card"><div class="row between"><h2 style="margin:0">Sự kiện trong chiến dịch (${evs.length})</h2>${can('campaign.create') && c.status === 'open' ? `<button class="btn sm pri" onclick="eventForm('${c.id}')">${icon('plus', 14)} Thêm sự kiện</button>` : ''}</div>
+      <div class="card"><div class="row between"><h2 style="margin:0">Sự kiện trong chiến dịch (${evs.length})</h2>${can('campaign.create') && c.status === 'open' ? `<button class="btn sm pri" onclick="eventForm('${c.id}')">Thêm sự kiện</button>` : ''}</div>
         ${evs.map(evCard).join('') || '<p class="muted small" style="margin-top:10px">Chưa có sự kiện con. Chiến dịch không bắt buộc có sự kiện ngay khi tạo; BTT thêm sau.</p>'}</div>
       <div class="card md">${md(c.description) || '<p class="muted">Chưa có mô tả.</p>'}${attachHtml(c.attachments)}</div></div>
       <div>${seesMoney() ? `<div class="card"><h2>Tài chính chiến dịch</h2>${campFinanceHtml(c)}</div>` : ''}${kpiCampCard(c)}
@@ -178,7 +178,7 @@ function eventForm(cid, id) {
     <p class="small muted">Check-in chỉ được trong khung giờ trên và trong bán kính ${RADIUS} m quanh tọa độ GPS.${id ? ` Hiện có ${e.regs.length} người đăng ký; sửa giờ, địa điểm sẽ báo cho họ.` : ''}</p>
     ${full ? mdEditor('ef_desc', e.description) + `<label>File đính kèm (URL, mỗi dòng một link)</label><textarea id="ef_att" style="min-height:50px">${esc((e.attachments || []).join('\n'))}</textarea>
     <h3>Câu hỏi khi đăng ký <span class="small muted">(không bắt buộc)</span></h3><div id="qb"></div>
-    <div class="row"><button class="btn sm" onclick="qbAdd()">${icon('plus', 14)} Thêm câu hỏi</button><span class="small muted">Gợi ý:</span>
+    <div class="row"><button class="btn sm" onclick="qbAdd()">Thêm câu hỏi</button><span class="small muted">Gợi ý:</span>
       <button class="btn sm" onclick="qbAdd('Bạn có xe máy không?','yesno')">Có xe máy?</button><button class="btn sm" onclick="qbAdd('Bạn dị ứng gì không?','text')">Dị ứng?</button><button class="btn sm" onclick="qbAdd('Cỡ áo','choice','S, M, L, XL')">Cỡ áo</button></div>` : ''}`,
     [{ label: id ? 'Lưu thay đổi' : 'Tạo sự kiện', run() {
       const d = { location: v('ef_loc'), lat: Number(v('ef_lat')), lng: Number(v('ef_lng')), ciStart: fromDT(v('ef_cs')), ciEnd: fromDT(v('ef_ce')), deadline: fromDT(v('ef_d')) };
@@ -245,15 +245,15 @@ function eventDetail(e) {
   const others = campEvents(c).filter(x => x.id !== e.id && x.status === 'open' && x.end > n);
   let att;
   if (!reg) att = '<p class="small muted">Đăng ký tham gia để được điểm danh.</p>';
-  else if (a) att = `<div class="note">${icon('check', 15)} Check-in lúc <b>${fdt(a.inAt)}</b> ${a.manual ? `(điểm danh bù bởi ${esc(uname(a.by))})` : `(cách địa điểm ${distM(a.inLat, a.inLng, e.lat, e.lng)} m)`}
+  else if (a) att = `<div class="note">Check-in lúc <b>${fdt(a.inAt)}</b> ${a.manual ? `(điểm danh bù bởi ${esc(uname(a.by))})` : `(cách địa điểm ${distM(a.inLat, a.inLng, e.lat, e.lng)} m)`}
       ${a.outAt ? `<br>Check-out lúc <b>${fdt(a.outAt)}</b> · có mặt ${dur(a.inAt, a.outAt)}` : ''}</div>
-      ${checkoutOpen(e, a) ? `<button class="btn" onclick="evCheckout('${e.id}')">${icon('out', 15)} Check-out</button>` : ''}`;
-  else if (checkinOpen(e)) att = `<button class="btn ok" onclick="evCheckin('${e.id}')">${icon('pin', 15)} Check-in GPS</button><p class="small muted">Cần ở trong bán kính ${RADIUS} m quanh địa điểm.</p>`;
+      ${checkoutOpen(e, a) ? `<button class="btn" onclick="evCheckout('${e.id}')">Check-out</button>` : ''}`;
+  else if (checkinOpen(e)) att = `<button class="btn ok" onclick="evCheckin('${e.id}')">Check-in GPS</button><p class="small muted">Cần ở trong bán kính ${RADIUS} m quanh địa điểm.</p>`;
   else att = `<p class="small muted">${n < e.ciStart ? 'Nút check-in mở lúc ' + fdt(e.ciStart) + '.' : 'Đã hết giờ check-in. Nếu bạn có mặt mà chưa điểm danh, liên hệ Ban Nhân sự để check-in bù.'}</p>`;
   return `<a class="back" href="#campaigns/${c.id}">${esc(c.name)}</a>
     <div class="hero card"><div class="row between"><span>${tag(...stateOf(e))} ${evFull(e) ? tag('Đã đủ số lượng', 'bad') : ''} <span class="small muted">${e.code}</span></span><div class="row">
-      ${canOpsEvent(e) && e.status === 'open' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">${icon('edit', 14)} ${canEditEvent(e) ? 'Sửa sự kiện' : 'Sửa thông tin vận hành'}</button><button class="btn sm" onclick="completeEvent('${e.id}')">Kết thúc sự kiện</button>` : ''}
-      ${canEditEvent(e) && e.status === 'completed' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">${icon('edit', 14)} Sửa</button><button class="btn sm" onclick="reopen('event','${e.id}')">Mở lại</button>` : ''}</div></div>
+      ${canOpsEvent(e) && e.status === 'open' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">${canEditEvent(e) ? 'Sửa sự kiện' : 'Sửa thông tin vận hành'}</button><button class="btn sm" onclick="completeEvent('${e.id}')">Kết thúc sự kiện</button>` : ''}
+      ${canEditEvent(e) && e.status === 'completed' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">Sửa</button><button class="btn sm" onclick="reopen('event','${e.id}')">Mở lại</button>` : ''}</div></div>
       <h1 class="htitle">${esc(e.name)}</h1>
       <div class="meta"><span>${icon('clock', 14)} ${fdt(e.start)} → ${fdt(e.end)}</span><span>${icon('pin', 14)} ${esc(e.location)}</span><span>${icon('calendar', 14)} Hạn đăng ký ${fdt(e.deadline)}</span><span>${icon('wallet', 14)} ${e.fee > 0 ? 'Tiền tham gia ' + money(e.fee) : 'Không thu tiền tham gia'}</span></div>
       ${e.status === 'open' && n > e.end ? `<div class="note warn small">Sự kiện đã qua giờ kết thúc. Nếu không ai bấm "Kết thúc", hệ thống tự kết thúc lúc ${fdt(e.end + 3 * DAY)}.</div>` : ''}
@@ -264,7 +264,7 @@ function eventDetail(e) {
         ${e.questions.length ? `<h3>Khi đăng ký bạn sẽ trả lời</h3><ul>${e.questions.map(q => `<li>${esc(q.label)}${q.required ? ' <span style="color:var(--bad)">*</span>' : ''} <span class="muted small">(${Q_TYPES[q.type]})</span></li>`).join('')}</ul>` : ''}</div>
       <div><div class="card"><h2>Điểm danh</h2><p class="small">Giờ tập trung / check-in: ${fdt(e.ciStart)} → ${fdt(e.ciEnd)}<br>Bán kính cho phép: ${RADIUS} m · Tọa độ ${e.lat}, ${e.lng}</p>${att}</div>${eventSessionCard(e)}
         ${others.length ? `<div class="card"><h2>Sự kiện khác trong chiến dịch</h2><p class="small muted">Bạn được đăng ký nhiều sự kiện nếu còn chỗ.</p>${others.map(x => `<div class="small" style="margin:6px 0"><a href="#events/${x.id}">${esc(x.name)}</a> · ${fd(x.start)} ${x.regs.some(r => r.uid === ME.id) ? tag('Đã đăng ký', 'ok') : evFull(x) ? tag('Đủ', 'bad') : ''}</div>`).join('')}</div>` : ''}
-        <div class="card"><h2>Theo dõi lộ trình <span class="tag">V2.0</span></h2><p class="small muted">Phiên bản 2.0: ghi vị trí 3 phút/lần, cảnh báo khi đứng yên quá 20 phút.</p><button class="btn" disabled>${icon('buoy', 15)} Tôi đang nghỉ an toàn</button></div></div></div>
+        <div class="card"><h2>Theo dõi lộ trình <span class="tag">V2.0</span></h2><p class="small muted">Phiên bản 2.0: ghi vị trí 3 phút/lần, cảnh báo khi đứng yên quá 20 phút.</p><button class="btn" disabled>Tôi đang nghỉ an toàn</button></div></div></div>
     ${canSeeRegs(e) ? regTable(e) : ''}${logHtml(e.log)}`;
 }
 function regTable(e) {
@@ -275,7 +275,7 @@ function regTable(e) {
     ${qs.map(q => `<td class="small">${esc(ansText((r.answers || {})[q.id])) || '<span class="muted">—</span>'}</td>`).join('')}
     <td>${a ? `${fdt(a.inAt)}<div>${a.manual ? tag('Bù bởi ' + uname(a.by), 'warn') : tag(d + ' m', 'ok')}</div>` : manual ? `<button class="btn sm" onclick="manualCheckin('${e.id}','${r.uid}')">Check-in bù</button>` : tag('Chưa', 'bad')}</td>
     <td class="small">${a && a.outAt ? fdt(a.outAt) + `<div class="muted">${dur(a.inAt, a.outAt)}</div>` : '—'}</td>${e.fee > 0 ? feeCell(r) : ''}</tr>`; }).join('');
-  return `<div class="card"><div class="row between"><h2 style="margin:0">Đăng ký & điểm danh (${e.att.length}/${e.regs.length})${ng ? ` <span class="small muted">· gồm ${ng} TNV ngoài</span>` : ''}</h2><div class="row">${canAddGuest(e) ? `<button class="btn sm" onclick="addGuest('${e.id}')">${icon('plus', 14)} Thêm TNV ngoài</button>` : ''}${canOpsEvent(e) && e.status === 'open' ? `<button class="btn sm" onclick="toggleReg('${e.id}')">${e.regClosed ? 'Mở lại form đăng ký' : 'Khóa form đăng ký'}</button>` : ''}${e.regs.length ? `<button class="btn sm" onclick="evExport('${e.id}')">Xuất CSV</button>` : ''}</div></div>
+  return `<div class="card"><div class="row between"><h2 style="margin:0">Đăng ký & điểm danh (${e.att.length}/${e.regs.length})${ng ? ` <span class="small muted">· gồm ${ng} TNV ngoài</span>` : ''}</h2><div class="row">${canAddGuest(e) ? `<button class="btn sm" onclick="addGuest('${e.id}')">Thêm TNV ngoài</button>` : ''}${canOpsEvent(e) && e.status === 'open' ? `<button class="btn sm" onclick="toggleReg('${e.id}')">${e.regClosed ? 'Mở lại form đăng ký' : 'Khóa form đăng ký'}</button>` : ''}${e.regs.length ? `<button class="btn sm" onclick="evExport('${e.id}')">Xuất CSV</button>` : ''}</div></div>
     <div class="tw" style="margin-top:10px"><table class="t"><tr><th>TNV</th><th>Đăng ký lúc</th>${qs.map(q => `<th>${esc(q.label)}</th>`).join('')}<th>Check-in</th><th>Check-out</th>${e.fee > 0 ? '<th>Tiền tham gia ' + money(e.fee) + '</th>' : ''}</tr>${rows || `<tr><td colspan="${5 + qs.length}" class="muted">Chưa có ai đăng ký</td></tr>`}</table></div></div>`;
 }
 function evRegister(id) {
@@ -437,11 +437,11 @@ VIEWS.kgbc = {
     const [p0, p1 = '', p2] = PARAM.split('/'), s = DB.spaces.find(x => x.id === p0);
     if (s && canSeeSpace(s)) return spaceDetail(s, p1, p2);
     const mine = DB.spaces.filter(x => x.members.includes(ME.id)), others = isAdmin() ? DB.spaces.filter(x => !x.members.includes(ME.id)) : [];
-    const editBtn = x => canEditSpace(x) ? `<button class="btn sm" onclick="spaceForm('${x.id}')">${icon('edit', 14)} Sửa / thêm người</button>` : '';
+    const editBtn = x => canEditSpace(x) ? `<button class="btn sm" onclick="spaceForm('${x.id}')">Sửa / thêm người</button>` : '';
     const link = x => x.kind === 'su_kien' ? 'Sự kiện: ' + esc((evt(x.eventId) || {}).name || '') : x.kind === 'doi' ? 'Đội, nhóm việc' : 'Họp thường kỳ';
     const card = x => `<div class="card" style="margin:0"><div class="row between"><h2 style="margin:0"><a href="#kgbc/${x.id}">${esc(x.name)}</a></h2>${spaceFlag(x) ? tag('Vi phạm: chưa add Admin/CHT', 'bad') : ''}</div>
       <div class="small muted" style="margin-top:6px">${link(x)} · Tạo bởi ${esc(uname(x.creator))} · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo · ${spaceTasks(x).length} phiếu nộp</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`;
-    return `<div class="row between"><div><h1>Báo cáo công việc</h1><p class="sub">Không gian báo cáo (KGBC) theo sự kiện, họp thường kỳ hoặc đội. Mỗi KGBC có báo cáo ngày, phiếu nộp công việc / kế hoạch và nơi tổng hợp link, file. TNV báo trong ban, TB/PB báo trong BCH, BTT báo trong BTT.</p></div>${can('report_space.create') ? `<button class="btn pri" onclick="spaceForm()">${icon('plus', 15)} Tạo KGBC</button>` : ''}</div>
+    return `<div class="row between"><div><h1>Báo cáo công việc</h1><p class="sub">Không gian báo cáo (KGBC) theo sự kiện, họp thường kỳ hoặc đội. Mỗi KGBC có báo cáo ngày, phiếu nộp công việc / kế hoạch và nơi tổng hợp link, file. TNV báo trong ban, TB/PB báo trong BCH, BTT báo trong BTT.</p></div>${can('report_space.create') ? `<button class="btn pri" onclick="spaceForm()">Tạo KGBC</button>` : ''}</div>
       ${s && !s.members.includes(ME.id) ? '<div class="note warn">Bạn không phải thành viên KGBC này nên chỉ xem được thông tin tổng quát.</div>' : ''}
       ${kgbcDash()}${myTasksHtml()}<h3>KGBC của tôi</h3><div class="grid g2">${mine.map(card).join('') || '<p class="muted">Bạn chưa thuộc KGBC nào</p>'}</div>
       ${others.length ? `<h3>KGBC khác ${ME.role === 'SA' ? '(bạn chưa được add; Super Admin vẫn mở xem được đầy đủ)' : '(bạn chưa được add nên chỉ xem thông tin tổng quát)'}</h3><div class="grid g2">${others.map(x => `<div class="card" style="margin:0"><div class="row between">${ME.role === 'SA' ? `<a href="#kgbc/${x.id}"><b>${esc(x.name)}</b></a>` : `<b>${esc(x.name)}</b>`}${spaceFlag(x) ? tag('Vi phạm', 'bad') : ''}</div><div class="small muted" style="margin-top:6px">Người tạo: ${esc(uname(x.creator))} (${esc((user(x.creator) || {}).ban || '')}) · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`).join('')}</div>` : ''}`;
@@ -490,12 +490,12 @@ function spaceDetail(s, sub = '', tid) {
   const groups = {}; reps.forEach(r => (groups[key(r)] = groups[key(r)] || []).push(r));
   const repHtml = r => `<div class="report"><div class="hd">${ava(user(r.uid))}<div style="flex:1"><b>${esc(r.title)}</b> <span class="small muted">${r.code}</span>
       <div class="small muted">${esc(uname(r.uid))} · Ngày báo cáo ${fd(r.day)} ${dayStart(r.at) > r.day ? tag('Báo cáo bù · tạo lúc ' + fdt(r.at), 'warn') : '· ' + fdt(r.at)} ${r.editedAt ? tag('Đã sửa ' + fdt(r.editedAt) + (r.editedBy !== r.uid ? ' bởi ' + uname(r.editedBy) : '')) : ''}</div></div>
-      ${canEditReport(r) ? `<button class="btn sm" onclick="reportForm('${s.id}','${r.id}')">${icon('edit', 14)} Sửa</button>` : ''}</div><dl>
+      ${canEditReport(r) ? `<button class="btn sm" onclick="reportForm('${s.id}','${r.id}')">Sửa</button>` : ''}</div><dl>
     ${r.share ? `<dt>Nội dung chia sẻ</dt><dd>${esc(r.share)}</dd>` : ''}<dt>Đã làm</dt><dd>${esc(r.done)}</dd><dt>Kế hoạch tiếp theo</dt><dd>${esc(r.next)}</dd>
     ${r.help || r.tags.length ? `<dt>Cần hỗ trợ</dt><dd>${esc(r.help)} ${r.tags.map(t => tag('@' + uname(t), 'pri')).join(' ')}</dd>` : ''}
     ${r.files.length ? `<dt>File đính kèm</dt><dd>${fileList(r.files)}</dd>` : ''}</dl></div>`;
   const member = s.members.includes(ME.id);
-  return `<a class="back" href="#kgbc">Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">${icon('edit', 15)} Sửa / thêm người</button>` : ''}${member && !sub ? `<button class="btn pri" onclick="reportForm('${s.id}')">${icon('plus', 15)} Thêm báo cáo ngày</button>` : ''}</div></div>
+  return `<a class="back" href="#kgbc">Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">Sửa / thêm người</button>` : ''}${member && !sub ? `<button class="btn pri" onclick="reportForm('${s.id}')">Thêm báo cáo ngày</button>` : ''}</div></div>
     ${member ? '' : '<div class="note warn small">Bạn chưa được add vào KGBC này. Super Admin vẫn xem được toàn bộ báo cáo nhưng không nộp báo cáo ở đây; muốn tham gia thì bấm "Sửa / thêm người" để tự add.</div>'}
     <p class="sub">${members.length} thành viên: ${members.map(id => esc(uname(id))).join(', ')}. Tạo bởi ${esc(uname(s.creator))}${s.editedAt ? ` · sửa lần cuối ${fdt(s.editedAt)} bởi ${esc(uname(s.editedBy))}` : ''} ${s.eventId ? '· sự kiện <a href="#events/' + s.eventId + '">' + esc((evt(s.eventId) || {}).name || '') + '</a>' : ''} ${spaceFlag(s) ? tag('Chưa add Admin/CHT', 'bad') : ''}</p>
     ${spaceTabs(s, sub)}` + (sub === 'tasks' ? spaceTasksHtml(s) : sub === 'files' ? spaceFilesHtml(s) : sub === 't' ? ((t => t ? taskDetail(s, t) : '<p>Không tìm thấy phiếu này.</p>')(DB.tasks.find(x => x.id === tid && x.spaceId === s.id))) : `
@@ -535,8 +535,17 @@ function complaintHandlers(k) {
   return DB.users.filter(u => u.status === 'active' && u.id !== k.targetUid && (
     (k.level === 'ban' && u.ban === k.ban && leadsBan(u, k.ban) && u.role !== 'SA') || ((k.level === 'btt' || k.addedBtt) && isBTT(u))));
 }
+// Người được mời thêm: k.extra = [{ uid, role: 'xl' cùng xử lý | 'yk' chỉ trao đổi, by, at }]
+const K_ROLE = { xl: 'Được mời cùng xử lý', yk: 'Được mời trao đổi' };
+const kExtra = k => (k.extra || []).filter(x => (user(x.uid) || {}).status === 'active');
+const kInvited = (k, uid, role) => kExtra(k).some(x => x.uid === uid && (!role || x.role === role));
+// Người gửi không tự xử lý phản ánh của mình dù được mời
+const kCanHandle = (k, u = ME) => complaintHandlers(k).some(h => h.id === u.id) || can('complaint.all', u) || (kInvited(k, u.id, 'xl') && k.from !== u.id && k.targetUid !== u.id);
+// Mọi người đang tham gia, trừ người vừa thao tác: dùng để gửi thông báo
+const kPeople = k => [...new Set([k.from, ...complaintHandlers(k).map(u => u.id), ...kExtra(k).map(x => x.uid)])].filter(x => x !== ME.id);
+const kSys = (k, text) => k.messages.push({ sys: true, uid: ME.id, text, at: Date.now() });
 function complaintVisible(k, u = ME) {
-  if (k.from === u.id || can('complaint.all', u)) return true;
+  if (k.from === u.id || can('complaint.all', u) || kInvited(k, u.id)) return true;
   if (k.targetUid === u.id) return false;
   return complaintHandlers(k).some(h => h.id === u.id);
 }
@@ -550,10 +559,10 @@ VIEWS.complaints = {
     const k = DB.complaints.find(x => x.id === PARAM);
     if (k && complaintVisible(k)) return complaintDetail(k);
     const list = DB.complaints.filter(termVisible).filter(x => complaintVisible(x)).sort((a, b) => b.at - a.at);
-    return `<div class="row between"><div><h1>Khiếu nại / phản ánh</h1><p class="sub">Ai cũng gửi được, bất kỳ lúc nào. Có thể ẩn danh với người bị phản ánh và người ngoài; SA và CHT vẫn xem được danh tính.</p></div><button class="btn pri" onclick="complaintForm()">${icon('plus', 15)} Gửi phản ánh</button></div>${complaintDash(list)}
+    return `<div class="row between"><div><h1>Khiếu nại / phản ánh</h1><p class="sub">Ai cũng gửi được, bất kỳ lúc nào. Có thể ẩn danh với người bị phản ánh và người ngoài; SA và CHT vẫn xem được danh tính.</p></div><button class="btn pri" onclick="complaintForm()">Gửi phản ánh</button></div>${complaintDash(list)}
       <div class="tw"><table class="t"><tr><th>Mã</th><th>Tiêu đề</th><th>Người gửi</th><th>Đối tượng</th><th>Cấp xử lý</th><th>Trạng thái</th></tr>
-      ${list.map(x => `<tr><td><a href="#complaints/${x.id}">${x.code}</a></td><td><a href="#complaints/${x.id}">${esc(x.title)}</a><div class="small muted">${fdt(x.at)} · ${x.messages.length} trao đổi</div></td><td>${senderName(x)}</td>
-        <td>${x.targetUid ? esc(uname(x.targetUid)) : esc(x.targetText)}</td><td>${x.level === 'ban' ? esc(x.ban) + (x.addedBtt ? ' + BTT' : '') : tag('Vượt cấp: BTT', 'warn')}</td><td>${tag(...K_STATUS[x.status])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Không có khiếu nại nào bạn được xem</td></tr>'}</table></div>`;
+      ${list.map(x => `<tr><td><a href="#complaints/${x.id}">${x.code}</a></td><td><a href="#complaints/${x.id}">${esc(x.title)}</a><div class="small muted">${fdt(x.at)} · ${x.messages.filter(m => !m.sys).length} trao đổi</div></td><td>${senderName(x)}</td>
+        <td>${x.targetUid ? esc(uname(x.targetUid)) : esc(x.targetText)}</td><td>${x.level === 'ban' ? esc(x.ban) + (x.addedBtt ? ' + BTT' : '') : tag('Vượt cấp: BTT', 'warn')}${kExtra(x).length ? `<div class="small muted">mời thêm ${kExtra(x).length} người</div>` : ''}</td><td>${tag(...K_STATUS[x.status])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Không có khiếu nại nào bạn được xem</td></tr>'}</table></div>`;
   }
 };
 function complaintForm() {
@@ -570,24 +579,74 @@ function complaintForm() {
     } }]);
 }
 function complaintDetail(k) {
-  const handler = complaintHandlers(k).some(u => u.id === ME.id) || can('complaint.all');
+  const handler = kCanHandle(k), end = ['da_xac_nhan', 'tu_choi'].includes(k.status), base = complaintHandlers(k);
+  // Đã xác nhận và Từ chối là hai kết quả khác nhau nên chỉ hiện một bước cuối
+  const steps = [['moi', K_STATUS.moi[0]], ['dang_trao_doi', K_STATUS.dang_trao_doi[0]], end ? [k.status, K_STATUS[k.status][0]] : ['', 'Kết quả']], at = end ? 2 : k.status === 'moi' ? 0 : 1;
+  const person = (u, note, x) => `<div class="kper">${ava(u)}<div><b>${esc(u.name)}</b><div class="small muted">${note}</div></div>${x && handler ? `<button class="btn sm" onclick="kRemove('${k.id}','${u.id}')">Gỡ</button>` : ''}</div>`;
+  const msg = m => m.sys ? `<div class="msg sys"><small>${esc(m.text)} · ${fdt(m.at)}</small></div>` : `<div class="msg ${m.uid === ME.id ? 'mine' : ''}"><div class="b">${esc(m.text)}</div><small>${m.uid === k.from ? senderName(k) : esc(uname(m.uid))} · ${fdt(m.at)}</small></div>`;
   return `<a class="back" href="#complaints">Danh sách</a><div class="row between" style="margin-top:8px"><h1>${k.code} · ${esc(k.title)}</h1>${tag(...K_STATUS[k.status])}</div>
-    <div class="flow">${Object.entries(K_STATUS).map(([s, l], i) => `${i ? '<span class="ar">→</span>' : ''}<span class="st ${s === k.status ? 'cur' : (s === 'moi' || (s === 'dang_trao_doi' && k.status !== 'moi')) ? 'done' : ''}">${l[0]}</span>`).join('')}</div>
-    <div class="grid g2"><div class="card"><p class="small">Người gửi: <b>${senderName(k)}</b> · ${fdt(k.at)}<br>Đối tượng: ${k.targetUid ? esc(uname(k.targetUid)) : esc(k.targetText) || '—'}<br>Cấp xử lý: ${k.level === 'ban' ? esc(k.ban) + (k.addedBtt ? ' (đã thêm BTT)' : ' (BTT không thấy)') : 'Ban Thường trực'}<br>Người xử lý: ${complaintHandlers(k).map(u => esc(u.name)).join(', ')}</p>
+    <div class="flow">${steps.map((s, i) => `${i ? '<span class="ar">→</span>' : ''}<span class="st ${i === at ? 'cur' : i < at ? 'done' : ''}">${s[1]}</span>`).join('')}</div>
+    <div class="grid g2"><div><div class="card"><p class="small">Người gửi: <b>${senderName(k)}</b> · ${fdt(k.at)}<br>Đối tượng: ${k.targetUid ? esc(uname(k.targetUid)) : esc(k.targetText) || '—'}<br>Cấp xử lý: ${k.level === 'ban' ? esc(k.ban) + (k.addedBtt ? ' (đã thêm BTT)' : ' (BTT không thấy)') : 'Ban Thường trực'}</p>
       <div class="note">${esc(k.content)}</div>
-      ${handler ? `<label>Trạng thái</label><select style="width:auto" onchange="setKStatus('${k.id}',this.value)">${opts(Object.entries(K_STATUS).map(([a, b]) => [a, b[0]]), k.status)}</select>
-        ${k.level === 'ban' && !k.addedBtt ? `<button class="btn sm" style="margin-left:8px" onclick="addBtt('${k.id}')">Thêm BTT vào xử lý</button>` : ''}` : ''}</div>
-    <div class="card"><h2>Trao đổi</h2><div class="chat" id="chatbox">${k.messages.map(m => `<div class="msg ${m.uid === ME.id ? 'mine' : ''}"><div class="b">${esc(m.text)}</div><small>${m.uid === k.from ? senderName(k) : esc(uname(m.uid))} · ${fdt(m.at)}</small></div>`).join('') || '<p class="muted small">Chưa có trao đổi</p>'}</div>
-      <div class="row" style="margin-top:8px"><input id="km_t" placeholder="Nhập tin nhắn…" style="flex:1" onkeydown="if(event.key==='Enter')sendKMsg('${k.id}')"><button class="btn pri" onclick="sendKMsg('${k.id}')">Gửi</button></div></div></div>`;
+      ${handler ? `<div class="row kact">${end ? `<button class="btn" onclick="setKStatus('${k.id}','dang_trao_doi')">Mở lại để trao đổi tiếp</button>`
+        : `${k.status === 'moi' ? `<button class="btn" onclick="setKStatus('${k.id}','dang_trao_doi')">Bắt đầu trao đổi</button>` : ''}<button class="btn ok" onclick="kFinish('${k.id}','da_xac_nhan')">Xác nhận</button><button class="btn bad" onclick="kFinish('${k.id}','tu_choi')">Từ chối</button>`}</div>` : ''}</div>
+      <div class="card"><div class="row between"><h2 style="margin:0">Người xử lý</h2>${handler ? `<button class="btn pri" onclick="kInvite('${k.id}')">Mời thêm người</button>` : ''}</div>
+        <div style="margin-top:10px">${base.map(u => person(u, `${ROLES[u.role]} · ${k.level === 'ban' && u.ban === k.ban ? esc(k.ban) : 'Ban Thường trực'}`)).join('')}${kExtra(k).filter(x => !base.some(u => u.id === x.uid)).map(x => person(user(x.uid), `${K_ROLE[x.role]} · ${esc(user(x.uid).ban)}`, x)).join('') || (base.length ? '' : '<p class="muted small">Chưa có ai xử lý</p>')}</div>
+        ${handler && k.level === 'ban' && !k.addedBtt ? `<button class="btn" style="margin-top:12px" onclick="addBtt('${k.id}')">Thêm cả Ban Thường trực</button>` : ''}</div></div>
+    <div class="card"><h2>Trao đổi</h2><div class="chat" id="chatbox">${k.messages.map(msg).join('') || '<p class="muted small">Chưa có trao đổi</p>'}</div>
+      <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="km_t" placeholder="Nhập tin nhắn…" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')sendKMsg('${k.id}')"><button class="btn pri" onclick="sendKMsg('${k.id}')">Gửi</button></div></div></div>`;
 }
+const cplOf = id => DB.complaints.find(x => x.id === id);
 function sendKMsg(id) {
-  const k = DB.complaints.find(x => x.id === id), t = v('km_t'); if (!t) return;
+  const k = cplOf(id), t = v('km_t'); if (!t || !complaintVisible(k)) return;
   k.messages.push({ uid: ME.id, text: t, at: Date.now() }); if (k.status === 'moi' && ME.id !== k.from) k.status = 'dang_trao_doi';
-  notify(ME.id === k.from ? complaintHandlers(k).map(u => u.id) : [k.from], `Khiếu nại ${k.code} có phản hồi mới`, 'complaints/' + k.id);
+  notify(kPeople(k), `Khiếu nại ${k.code} có trao đổi mới`, 'complaints/' + k.id);
   save(); render(); const c = document.getElementById('chatbox'); if (c) c.scrollTop = c.scrollHeight;
 }
-function setKStatus(id, s) { const k = DB.complaints.find(x => x.id === id); k.status = s; notify([k.from], `Khiếu nại ${k.code}: ${K_STATUS[s][0]}`, 'complaints/' + k.id); audit('Cập nhật khiếu nại', `${k.code}: ${K_STATUS[s][0]}`); save(); render(); }
-function addBtt(id) { const k = DB.complaints.find(x => x.id === id); k.addedBtt = true; notify(DB.users.filter(u => isBTT(u)).map(u => u.id), `Bạn được thêm vào xử lý khiếu nại ${k.code}`, 'complaints/' + k.id); audit('Thêm BTT vào khiếu nại', k.code); save(); render(); }
+function setKStatus(id, s, note = '') {
+  const k = cplOf(id); if (!kCanHandle(k)) return toast('Bạn không xử lý phản ánh này');
+  k.status = s; const txt = K_STATUS[s][0] + (note ? ': ' + note : '');
+  kSys(k, `${uname(ME.id)} chuyển sang "${K_STATUS[s][0]}"${note ? ': ' + note : ''}`);
+  notify(kPeople(k), `Khiếu nại ${k.code}: ${txt}`, 'complaints/' + k.id); audit('Cập nhật khiếu nại', `${k.code}: ${txt}`); save(); render();
+}
+function kFinish(id, s) {
+  const no = s === 'tu_choi';
+  modal(no ? 'Từ chối phản ánh' : 'Xác nhận phản ánh', `<p class="small">${no ? 'Phản ánh không đúng hoặc không xử lý được. Người gửi sẽ nhận được lý do.' : 'Phản ánh đúng và đã có hướng giải quyết. Người gửi sẽ nhận được kết quả.'}</p><label>${no ? 'Lý do từ chối' : 'Kết quả, hướng giải quyết (không bắt buộc)'}</label><textarea id="kn_n"></textarea>`,
+    [{ label: no ? 'Từ chối' : 'Xác nhận', cls: no ? 'bad' : 'ok', run() { const n = v('kn_n'); if (no && !n) { toast('Nhập lý do từ chối'); return false; } setKStatus(id, s, n); } }]);
+}
+function addBtt(id) {
+  const k = cplOf(id); if (!kCanHandle(k)) return;
+  k.addedBtt = true; kSys(k, `${uname(ME.id)} đã thêm Ban Thường trực vào xử lý`);
+  notify(DB.users.filter(u => isBTT(u) && u.id !== ME.id && u.id !== k.targetUid).map(u => u.id), `Bạn được thêm vào xử lý khiếu nại ${k.code}`, 'complaints/' + k.id); audit('Thêm BTT vào khiếu nại', k.code); save(); render();
+}
+function kInvite(id) {
+  const k = cplOf(id); if (!kCanHandle(k)) return toast('Bạn không xử lý phản ánh này');
+  const base = complaintHandlers(k).map(u => u.id), hidden = k.anonymous && k.from !== ME.id && !can('complaint.trace');
+  // Phản ánh ẩn danh: vẫn để người gửi trong danh sách, vì thiếu đúng một tên là lộ danh tính
+  const cand = DB.users.filter(u => u.status === 'active' && u.id !== ME.id && !base.includes(u.id) && !kInvited(k, u.id) && (hidden || u.id !== k.from));
+  modal('Mời người vào khiếu nại ' + k.code, `<label>Họ được làm gì</label><select id="ki_r">${opts([['xl', 'Cùng xử lý: trao đổi, xác nhận hoặc từ chối, mời thêm người'], ['yk', 'Chỉ trao đổi: đọc và nhắn tin (người liên quan, người làm chứng)']])}</select>
+    <div class="row between" style="margin-top:12px"><label style="margin:0">Chọn người</label><input id="ki_q" placeholder="Lọc tên, mã TNV, ban" style="max-width:220px" oninput="const q=this.value.toLowerCase();document.querySelectorAll('.kirow').forEach(r=>r.style.display=r.dataset.k.includes(q)?'':'none')"></div>
+    <div class="pick">${cand.map(u => `<label class="chk kirow" data-k="${esc((u.name + ' ' + (u.code || '') + ' ' + u.ban + ' ' + u.role).toLowerCase())}"><input type="checkbox" class="kim" value="${u.id}"> ${esc(who(u))} <span class="muted">${u.role} · ${esc(u.ban)}${u.id === k.targetUid ? ' · người bị phản ánh' : ''}${can('view.complaints', u) ? '' : ' · chưa được mở mục Khiếu nại'}</span></label>`).join('') || '<p class="muted small">Mọi người đều đã tham gia</p>'}</div>
+    <label>Lời nhắn (không bắt buộc)</label><input id="ki_n" placeholder="VD: nhờ bạn kiểm tra phiếu chi này">
+    <div class="note warn small">Người được mời đọc được toàn bộ nội dung và các trao đổi trước đó.${k.anonymous ? ' Tên người gửi vẫn được ẩn.' : ''}${k.targetUid ? ' Người bị phản ánh chỉ được mời ở mức "Chỉ trao đổi".' : ''}</div>`,
+    [{ label: 'Mời', run() {
+      const ids = [...document.querySelectorAll('.kim:checked')].map(c => c.value), role = v('ki_r'), n = v('ki_n');
+      if (!ids.length) { toast('Chọn ít nhất một người'); return false; }
+      if (role === 'xl' && ids.includes(k.targetUid)) { toast('Người bị phản ánh không được xử lý phản ánh về mình, chỉ mời trao đổi được'); return false; }
+      k.extra = (k.extra || []).filter(x => !ids.includes(x.uid)).concat(ids.map(uid => ({ uid, role, by: ME.id, at: Date.now() })));
+      const names = ids.map(uname).join(', '), what = role === 'xl' ? 'cùng xử lý' : 'trao đổi';
+      kSys(k, `${uname(ME.id)} mời ${names} vào ${what}${n ? ': ' + n : ''}`);
+      notify(ids, `${uname(ME.id)} mời bạn vào ${what} khiếu nại ${k.code}${n ? ': ' + n : ''}`, 'complaints/' + k.id);
+      audit('Mời người vào khiếu nại', `${k.code}: ${names} (${what})`); toast(`Đã mời ${ids.length} người`);
+    } }]);
+}
+function kRemove(id, uid) {
+  const k = cplOf(id); if (!kCanHandle(k)) return;
+  modal('Gỡ người khỏi khiếu nại', `<p>Gỡ <b>${esc(uname(uid))}</b> khỏi ${k.code}? Tin nhắn cũ vẫn giữ lại, người này không xem được nữa.</p>`, [{ label: 'Gỡ', cls: 'bad', run() {
+    k.extra = k.extra.filter(x => x.uid !== uid); kSys(k, `${uname(ME.id)} đã gỡ ${uname(uid)}`);
+    notify([uid].filter(x => x !== ME.id), `Bạn đã được gỡ khỏi khiếu nại ${k.code}`, 'complaints'); audit('Gỡ người khỏi khiếu nại', `${k.code}: ${uname(uid)}`);
+  } }]);
+}
 
 // ---------- Thông báo, hướng dẫn, tìm kiếm ----------
 VIEWS.notifications = {
