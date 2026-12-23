@@ -22,7 +22,7 @@ VIEWS.dashboard = {
       if (canWave()) { ol(DB.orders.filter(o => o.status === 'tranh_chap' && isHcSide(o)), 'chưa thống nhất khi bàn giao, cần Hậu cần kiểm tra và mở lại');
         const np = DB.orders.filter(o => canPack(o) && waveOf(o)).length; if (np) todo.push(`<li>${np} đơn trong đợt nhặt chưa đóng gói xong. <a href="#shop/waves">Mở đợt nhặt hàng</a></li>`); }
     }
-    if (ME.role !== 'SA') openRounds().filter(r => qState(ME, r.quarter) === 'none').forEach(r => todo.unshift(`<li><b>Đăng ký hoạt động ${qLabel(r.quarter)}</b>, hạn ${fd(r.deadline)}. <a href="#quarter">Đăng ký</a></li>`));
+    if (ME.role !== 'SA') { const W = openRounds().filter(r => qState(ME, r.quarter) === 'none'); if (W.length) todo.unshift(`<li><b>Đăng ký hoạt động ${W.map(r => qLabel(r.quarter)).join(', ')}</b>, hạn gần nhất ${fd(Math.min(...W.map(r => r.deadline)))}. <a href="#quarter">Đăng ký</a></li>`); }
     if (modOk('kgbc')) myTasks().forEach(t => todo.push(`<li>${TASK_TYPES[t.type]} cần nộp: <a href="#kgbc/${t.spaceId}/t/${t.id}">${esc(t.title)}</a>, hạn ${fdt(t.deadline)}${now > t.deadline ? ' (đã quá hạn)' : ''}</li>`));
     if (modOk('shop')) {
       DB.kpis.filter(k => k.uids.includes(ME.id) && k.from <= now && now <= k.to).forEach(k => { const r = kpiRow(k, ME.id); if (!r.ok) todo.push(`<li>KPI <a href="#shop/k/${k.id}">${esc(k.name)}</a> còn thiếu <b>${money(r.need - r.sold)}</b>, hạn ${fd(k.to)}</li>`); });
@@ -51,7 +51,7 @@ VIEWS.dashboard = {
     if (!modOk('kgbc')) for (let i = todo.length - 1; i >= 0; i--) if (todo[i].includes('#kgbc/')) todo.splice(i, 1);
     const stats = [
       seesHeadcount() ? ['users', 'Hoạt động ' + qLabel(curQuarter()), qMembers(curQuarter()).filter(u => qActive(u)).length, `trên ${colMembers().length} tài khoản · ${colMembers().filter(u => levelOf(u) === 'CTV').length} CTV`]
-        : ['calendar', 'Đăng ký ' + qLabel(curQuarter()), qActive(ME) ? 'Hoạt động' : qState(ME, curQuarter()) === 'nghi' ? 'Không hoạt động' : 'Chưa đăng ký', LEVELS[levelOf(ME)] || ''],
+        : ['calendar', 'Đăng ký ' + qLabel(curQuarter()), qState(ME, curQuarter()) === 'dk' ? Q_SHORT[qScope(ME, curQuarter())] : qState(ME, curQuarter()) === 'nghi' ? 'Không hoạt động' : 'Chưa đăng ký', LEVELS[levelOf(ME)] || ''],
       seesMoney() ? ['wallet', 'Quỹ chi hội', money(fundTotal()), `Tổng tiền đang giữ ${money(bal.cash + bal.bank)}`]
         : ['wallet', 'Khoản bạn cần nộp', money(myDebt + (ME.role === 'SA' ? 0 : myUnpaid().reduce((s, x) => s + x.amount, 0))), `Nợ tiền hàng ${money(myDebt)} · quỹ / phí ${money(ME.role === 'SA' ? 0 : myUnpaid().reduce((s, x) => s + x.amount, 0))}`],
       ['flag', 'Chiến dịch đang mở', DB.campaigns.filter(c => c.status === 'open').length, `${DB.events.filter(e => e.status === 'open' && e.end > now).length} sự kiện sắp/đang diễn ra`],
@@ -118,7 +118,7 @@ UI.mem = { ban: '', role: '', status: '', q: '', level: '', act: '' };
 VIEWS.members = {
   render() {
     const f = UI.mem;
-    const list = DB.users.filter(u => (!f.ban || u.ban === f.ban) && (!f.role || u.role === f.role) && (!f.status || u.status === f.status) && (!f.level || levelOf(u) === f.level) && (!f.act || (f.act === 'none' ? u.role !== 'SA' && u.status === 'active' && qState(u, curQuarter()) === 'none' : qState(u, curQuarter()) === f.act))
+    const list = DB.users.filter(u => (!f.ban || u.ban === f.ban) && (!f.role || u.role === f.role) && (!f.status || u.status === f.status) && (!f.level || levelOf(u) === f.level) && (!f.act || (f.act === 'none' ? u.role !== 'SA' && u.status === 'active' && qState(u, curQuarter()) === 'none' : qMatch(u, curQuarter(), f.act)))
       && (!f.q || (u.name + u.email + (u.code || '')).toLowerCase().includes(f.q.toLowerCase())));
     const acts = u => {
       const a = [`<button class="btn sm" onclick="memberDetail('${u.id}')">Chi tiết</button>`];
@@ -140,7 +140,7 @@ VIEWS.members = {
         <select onchange="UI.mem.ban=this.value;render()"><option value="">Tất cả ban</option>${opts(BANS, f.ban)}</select>
         <select onchange="UI.mem.role=this.value;render()"><option value="">Tất cả role</option>${opts(Object.entries(ROLES), f.role)}</select>
         <select onchange="UI.mem.status=this.value;render()"><option value="">Mọi trạng thái</option>${opts([['active', 'Đang hoạt động'], ['suspended', 'Tạm khóa']], f.status)}</select>
-        ${levelSelect(f.level, 'UI.mem.level=this.value;render()')}<select onchange="UI.mem.act=this.value;render()"><option value="">Đăng ký ${qLabel(curQuarter())}: tất cả</option>${opts(Object.entries(Q_REG).map(([k, x]) => [k, x[0]]), f.act)}</select></div>
+        ${levelSelect(f.level, 'UI.mem.level=this.value;render()')}<select onchange="UI.mem.act=this.value;render()"><option value="">Đăng ký ${qLabel(curQuarter())}: tất cả</option>${qFilterOpts(f.act)}</select></div>
       <div class="tw mobile-cards"><table class="t"><tr><th>Thành viên</th><th>Mã TNV</th><th>Email</th><th>Ban</th><th>Role</th><th>Trạng thái</th><th>Thao tác</th></tr>
         ${list.map(u => `<tr><td><div class="row">${ava(u)}<span>${esc(u.name)}${u.mustChange ? '<br>' + tag('Chưa đổi MK tạm', 'warn') : ''}</span></div></td><td style="white-space:nowrap"><b>${esc(u.code || '')}</b></td><td class="small">${esc(u.email)}</td><td>${esc(u.ban)}</td><td>${ROLES[u.role]}${ovTag(u)}<div style="margin-top:4px">${levelTag(u)}</div></td>
         <td>${tag(...STATUS[u.status])}${u.role !== 'SA' && u.status === 'active' ? `<div style="margin-top:4px">${qTag(u, curQuarter())}</div>` : ''}</td><td><div class="row">${acts(u)}</div></td></tr>`).join('')}</table></div>

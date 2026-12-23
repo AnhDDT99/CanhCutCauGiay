@@ -168,18 +168,21 @@ function seed() {
   users.filter(u => u.role !== 'SA' && u.status === 'active').forEach(u => {
     for (let q = 1; q < curQ; q++) if (u.joined <= qEnd(q) && !(u.id === 'u12')) DU(u.id, q, 'xac_nhan', qEnd(q) - 20 * D);
   });
-  ['u2', 'u3', 'u4', 'u5', 'u6', 'u8', 'u20'].forEach(id => DU(id, curQ, 'xac_nhan', now - 10 * D));
+  // u2, u3 đăng ký cả Chi hội và Hội: đóng tổng hai mức
+  ['u2', 'u3', 'u4', 'u5', 'u6', 'u8', 'u20'].forEach(id => DU(id, curQ, 'xac_nhan', now - 10 * D, ['u2', 'u3'].includes(id) ? { amount: 150000, parts: { ch: 100000, h: 50000 } } : {}));
   DU('u10', curQ, 'cho', now - 6 * H, { method: 'tien_mat', note: 'Đã nộp tiền mặt cho chị Châu ở buổi họp' });
   DU('u14', curQ, 'cho', now - 1 * D, { proof: 'https://drive.example/ck-son.png' });
   DU('u17', curQ, 'tu_choi', now - 2 * D, { confirmedBy: 'u4', rejectNote: 'Chưa thấy tiền về tài khoản, em kiểm tra lại giúp chị' });
   // ----- Đăng ký hoạt động quý: chỉ ai đăng ký mới phải đóng quỹ quý đó -----
   const QK = q => `${Y}-Q${q}`, qrounds = [], qregs = [];
-  for (let q = 1; q <= curQ; q++) qrounds.push({ id: 'qd' + q, quarter: QK(q), TV: 100000, CTV: 50000, deadline: q === curQ ? t0 + 6 * D - 1 : new Date(Y, q * 3 - 3, 21).getTime() - 1, note: q === curQ ? 'Đăng ký xong nhớ đóng quỹ quý nhé' : '', status: q === curQ ? 'open' : 'closed', creator: 'u5', at: q === curQ ? now - 12 * D : new Date(Y, q * 3 - 3, 5).getTime() });
+  for (let q = 1; q <= curQ; q++) qrounds.push({ id: 'qd' + q, quarter: QK(q), TV: 100000, CTV: 50000, HTV: 50000, HCTV: 30000, deadline: q === curQ ? t0 + 6 * D - 1 : new Date(Y, q * 3 - 3, 21).getTime() - 1, note: q === curQ ? 'Đăng ký xong nhớ đóng quỹ quý nhé' : '', status: q === curQ ? 'open' : 'closed', creator: 'u5', at: q === curQ ? now - 12 * D : new Date(Y, q * 3 - 3, 5).getTime() });
   const QR = (uid, q, status, at, extra = {}) => { const l = users.find(u => u.id === uid).level; qregs.push(Object.assign({ id: 'qr' + (qregs.length + 1), uid, quarter: QK(q), status, at, late: false, by: uid }, status === 'dk' ? { amount: l === 'CTV' ? 50000 : 100000, level: l } : {}, extra)); };
   dues.filter(d => d.quarter !== QK(curQ)).forEach(d => QR(d.uid, Number(d.quarter.slice(-1)), 'dk', new Date(Y, Number(d.quarter.slice(-1)) * 3 - 3, 10).getTime()));
-  users.filter(u => u.role !== 'SA' && u.status === 'active' && !['u12', 'u16', 'u19'].includes(u.id)).forEach(u => QR(u.id, curQ, 'dk', now - 11 * D));
+  users.filter(u => u.role !== 'SA' && u.status === 'active' && !['u12', 'u16', 'u19'].includes(u.id)).forEach(u => QR(u.id, curQ, 'dk', now - 11 * D, ['u2', 'u3', 'u11'].includes(u.id) ? { scope: 'both', amount: 150000, parts: { ch: 100000, h: 50000 } } : {}));
+  QR('u19', curQ, 'dk', now - 8 * D, { scope: 'hoi', amount: 30000, parts: { ch: 0, h: 30000 } });
   QR('u16', curQ, 'nghi', now - 9 * D, { reason: 'Đi thực tập ở Đà Nẵng' });
-  const duesConfirmed = dues.filter(d => d.status === 'xac_nhan').reduce((a, d) => a + d.amount, 0);
+  const duesConfirmed = dues.filter(d => d.status === 'xac_nhan').reduce((a, d) => a + (d.parts ? d.parts.ch : d.amount), 0);
+  const hoiConfirmed = dues.filter(d => d.status === 'xac_nhan' && d.parts).reduce((a, d) => a + d.parts.h, 0);
 
   const E = (id, at, type, amount, method, desc, ref, status, extra = {}) => Object.assign({ id, at, type, amount, method, desc, ref, status, source: '', campaignId: '', eventId: '' }, extra);
   const ledger = {
@@ -191,6 +194,7 @@ function seed() {
       E('e4', now - 5 * D, 'thu', 306000, 'tien_mat', C('ORD', 1) + ' bán combo', 'o1', 'cho', { source: 'ban_hang', campaignId: 'c2' }),
       E('e5', now - 2 * D, 'thu', 200000, 'tien_mat', C('ORD', 2) + ' Đỗ Phương Oanh trả nợ lần 1', 'dp1', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
       E('e6', now - 10 * D, 'thu', duesConfirmed, 'ngan_hang', 'Quỹ thành viên đã xác nhận từ đầu năm (tổng hợp)', '', 'xac_nhan', { source: 'tnv' }),
+      E('e13', now - 10 * D, 'thu', hoiConfirmed, 'ngan_hang', 'Quỹ Hội thu hộ đã xác nhận (tổng hợp)', '', 'xac_nhan', { source: 'thu_ho', pot: 'hoi:thu' }),
       E('e7', now - 30 * D, 'chi', 4920000, 'ngan_hang', 'Nhập lô hàng đầu mùa: áo, mũ, huy hiệu', '', 'xac_nhan', { pot: 'quy:ban_hang' }),
       E('e8', now - 7.5 * D, 'thu', 240000, 'tien_mat', C('ORD', 5) + ' bán áo', 'o5', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
       E('e9', now - 8.5 * D, 'thu', 200000, 'ngan_hang', C('ORD', 6) + ' bán huy hiệu', 'o6', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
@@ -368,9 +372,9 @@ function seed() {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
   return {
-    v: 10, term: String(Y), terms: [{ name: String(Y - 1), ended: true, endedAt: now - 120 * D }, { name: String(Y), ended: false }], hideOld: false,
+    v: 11, term: String(Y), terms: [{ name: String(Y - 1), ended: true, endedAt: now - 120 * D }, { name: String(Y), ended: false }], hideOld: false,
     settings: { orgName: 'Cánh Cụt Cầu Giấy', logo: '' },
-    config: { X: 500000, Y: 2000000, dues: 100000, duesCTV: 50000, ranks: [{ name: 'Đồng', min: 500000 }, { name: 'Bạc', min: 2000000 }, { name: 'Vàng', min: 5000000 }, { name: 'Kim cương', min: 10000000 }], qr: demoQr(), bank: { name: 'MB Bank (tài khoản mẫu)', acc: '0000 1234 5678', holder: 'CHI HOI CANH CUT CAU GIAY' } }, rolePerms: JSON.parse(JSON.stringify(ROLE_DEFAULTS)), banPerms: JSON.parse(JSON.stringify(BAN_DEFAULTS)), modOff: {}, waves: [], transfers, collections, overrides,
+    config: { X: 500000, Y: 2000000, dues: 100000, duesCTV: 50000, duesH: 50000, duesHCTV: 30000, ranks: [{ name: 'Đồng', min: 500000 }, { name: 'Bạc', min: 2000000 }, { name: 'Vàng', min: 5000000 }, { name: 'Kim cương', min: 10000000 }], qr: demoQr(), bank: { name: 'MB Bank (tài khoản mẫu)', acc: '0000 1234 5678', holder: 'CHI HOI CANH CUT CAU GIAY' } }, rolePerms: JSON.parse(JSON.stringify(ROLE_DEFAULTS)), banPerms: JSON.parse(JSON.stringify(BAN_DEFAULTS)), modOff: {}, waves: [], transfers, collections, overrides,
     users, delegations, audit, errors: [], vouchers, ledger, reconciles: [],
     products, lots, orders, debts, campaigns, events, spaces, reports, complaints, notifs, mailbox: [],
     workflows, docTypes, requests, dues,

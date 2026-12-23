@@ -344,3 +344,6 @@ table.num td:not(:first-child),table.num th:not(:first-child){text-align:right}
 }
 @media (max-width:520px){.grid.g4:has(>.stat){grid-template-columns:1fr 1fr;gap:10px}.grid.g4:has(>.stat) .stat{padding:12px}.grid.g4:has(>.stat) .stat .v{font-size:16px;overflow-wrap:anywhere}.grid.g4 .stat .chip{display:none}}
 .tag.rk0{background:#f6e9dd;color:#8a5a2b}.tag.rk1{background:#e9edf2;color:#4d5a6b}.tag.rk2{background:#fdf0cf;color:#8a6200}.tag.rk3{background:#e2f1fb;color:#13658f}
+/* Hàng chọn quý khi mở đợt / đăng ký */
+.qrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 0;border-bottom:1px solid #e6ebf2}
+.qrow .chk{margin:0;min-width:120px}.qrow select,.qrow input[type=date]{width:auto;margin:0}

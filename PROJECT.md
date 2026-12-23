@@ -173,6 +173,11 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - **TNV không thấy** số người đang hoạt động (chỉ ai mở được module Nhân sự mới thấy) và **không thấy tồn kho**: chỉ có bảng giá; đơn thiếu hàng hiện "Chờ hàng về", không hiện số thiếu.
 - **Cấp bậc** (`u.level`): *Cộng tác viên (CTV)* thấp hơn *Thành viên (TV)* một bậc. CTV đăng ký sự kiện, bán hàng, có KPI, **không giữ chức vụ**, đóng quỹ quý **mức riêng** (`config.duesCTV`). "Xét lên Thành viên" ở trang Nhân sự, có lịch sử. Bộ lọc cấp bậc ở Nhân sự, đăng ký quý, quỹ, ai còn nợ, KPI.
 - **Đăng ký hoạt động quý** (`#quarter`, `DB.qrounds`, `DB.qregs`): Ban Nhân sự / Tài chính / CHP (`quarter.manage`) mở đợt, chốt mức quỹ. **Đăng ký rồi mới phát sinh quỹ quý**; không đăng ký thì không hoạt động quý đó, không đóng quỹ, không nhận KPI, vẫn đăng nhập được.
+  - **Mở nhiều quý một lần** (v11): chọn trong quý này và 4 quý tiếp theo, hạn riêng từng quý, mức quỹ chung; mỗi người nhận một thông báo. TNV cũng đăng ký nhiều quý một lần.
+  - **Kiểu đăng ký** (`qregs.scope`): chỉ Chi hội (`ch`), chỉ Hội (`hoi`), cả hai (`both`). Quỹ Chi hội và quỹ Hội có mức riêng (`TV`, `CTV`, `HTV`, `HCTV`); **cả hai thì đóng tổng hai mức**. Đã báo đóng thì không đổi kiểu được.
+  - **Đến quý nào mới tính nợ quý đó** (`qDue`); quý sau được đóng trước. CTV lên Thành viên thì các quý chưa tới, chưa đóng tính lại theo mức mới (`qReprice`).
+  - **Quỹ Hội là tiền thu hộ**: vào túi `hoi:thu`, không cộng vào Quỹ chi hội; nộp lên Hội thì bấm "Đã nộp lên Hội" (ghi chi từ túi này).
+  - Chỉ đăng ký ở Hội: không tính là hoạt động ở Chi hội, không được giao KPI.
 - **Tiền bán hàng thuộc chiến dịch của đơn**. Quỹ bán hàng ứng tiền nhập; tiền đơn về tới đâu thì **tự chuyển phần giá vốn tương ứng về Quỹ bán hàng** (`transfers.kind = 'gia_von'`), chiến dịch giữ lãi. Đơn không gắn chiến dịch: tiền vào Quỹ bán hàng.
 - **Lãi / lỗ chiến dịch** hai cột: *Tạm tính* (đơn đã duyệt, cam kết, chờ xác nhận) và *Thực tế* (chỉ tiền đã xác nhận). Tiền quỹ cấp không tính là thu; tiền tham gia của TNV tách riêng.
 - **KPI bán hàng** (`#shop/kpi`, `kpi.manage`): theo đợt của chiến dịch, chỉ giao cho người đã đăng ký quý; tính doanh số đơn **đã duyệt**, có cột tiền đã về; xem theo ban, từng người; chỉnh riêng từng người hoặc chia lại theo kết quả đợt trước.
@@ -206,7 +211,13 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 | `post.publish` | Có trong danh mục quyền nhưng chưa có module đăng bài | — |
 | Mốc hạng tài trợ | Đồng 500k, Bạc 2 triệu, Vàng 5 triệu, Kim cương 10 triệu | nút Cấu hình hạng |
 | Quỹ quý CTV | 50.000đ (số mẫu, chưa chốt) | Tài chính → Cấu hình |
+| Quỹ Hội mỗi quý | Thành viên 50.000đ, CTV 30.000đ (số mẫu, chưa chốt) | Tài chính → Cấu hình |
+| Tiền quỹ Hội | Chi hội thu hộ, để túi riêng | `hoi:thu` trong `quy.js` |
+| Người chỉ đăng ký ở Hội | Không nhận KPI, không tính vào số người hoạt động của Chi hội | `qActive` trong `hoatdong.js` |
 | Ban Thường trực | Dùng làm "ban" cho SA/CHT/CHP | `BANS` trong `data.js` |
+
+## 4b. Yêu cầu cho bản dùng thật
+- **Ảnh, tệp tải lên đẩy thẳng về Google Drive** (người dùng chốt 23/12/2026): thao tác như tải tệp lên Drive, hệ thống chỉ lưu link, không lo dung lượng. Demo chưa nối Drive nên tệp vẫn lưu trong trình duyệt và giới hạn 500 KB; khi nối Drive thì bỏ giới hạn này. Áp dụng cho phiếu nộp, ảnh chuyển khoản, QR, logo.
 
 ## 5. Câu hỏi còn mở (hỏi lại người dùng khi cần)
 - Danh sách ban chính thức đã đủ 6 chưa; SA/CHT/CHP có thuộc ban chuyên môn nào không.
@@ -216,7 +227,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - Mã cho phiếu thu và khiếu nại.
 
 ## 6. Trạng thái demo so với đặc tả
-**Đã làm đủ §3.1–3.10** (bản dữ liệu hiện tại `DB_VERSION = 10`; số liệu sau là của bản v9, bản v10 xem nhật ký, kiểm tra ngày 15/12/2026: 1.062 lượt hiển thị trang × tài khoản không lỗi; chạy thử phiếu chi 3 bước + bỏ phiếu BTT, trả lại/về bước trước ở đề xuất, đơn hàng trả lại → sửa → duyệt → đợt nhặt → đã lấy → đã giao, quỹ quý + phí sự kiện báo/xác nhận/từ chối, khóa module, quyền theo ban, xóa/ngừng bán sản phẩm, khóa form đăng ký, sửa quy trình lên phiên bản 2; mobile 375 px không tràn ngang):
+**Đã làm đủ §3.1–3.10** (bản dữ liệu hiện tại `DB_VERSION = 11`; số liệu sau là của bản v9, bản v10 xem nhật ký, kiểm tra ngày 15/12/2026: 1.062 lượt hiển thị trang × tài khoản không lỗi; chạy thử phiếu chi 3 bước + bỏ phiếu BTT, trả lại/về bước trước ở đề xuất, đơn hàng trả lại → sửa → duyệt → đợt nhặt → đã lấy → đã giao, quỹ quý + phí sự kiện báo/xác nhận/từ chối, khóa module, quyền theo ban, xóa/ngừng bán sản phẩm, khóa form đăng ký, sửa quy trình lên phiên bản 2; mobile 375 px không tràn ngang):
 - Phân quyền linh hoạt: ma trận role sửa được, cấp thêm/loại trừ từng người, TB/PB bật-tắt quyền trong whitelist của ban, lịch sử cấp/thu hồi, ủy quyền.
 - Mã tự sinh ORD/EXP/INC/CMP/EVT/RPT/CPL, QUY (quỹ quý), TG (tiền tham gia), KTK/KT (khoản thu khác), CQ (chuyển quỹ), tiền dạng `100.000đ`, logo tải lên ở trang Cài đặt hoặc file `logo.png`.
 - Thu–chi: nguồn thu, gắn chiến dịch/sự kiện, phạm vi xem theo quyền, báo cáo theo ban và theo chiến dịch (lãi bán hàng, tài trợ, TNV, khác, mục tiêu gây quỹ).
@@ -231,6 +242,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký.
 - 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại. Bước "Đã giao cho khách" chỉ người tạo đơn xác nhận.
 - Bản đầu: 9 module theo đặc tả gốc.
 - Chiến dịch: giới hạn số lượng, mô tả Markdown, file đính kèm, câu hỏi đăng ký động, xuất CSV.

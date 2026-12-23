@@ -3,6 +3,7 @@
 //   quy:<nguồn>  Quỹ chi hội, tách theo nguồn hình thành (quỹ TNV đóng theo quý, tài trợ chung, bán hàng, dư chuyển về…)
 //   tg:<sự kiện> Tiền tham gia của TNV (cả thành viên lẫn TNV ngoài) — tách hẳn, chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV
 //   ct:<chiến dịch> Kinh phí tổ chức chương trình
+//   hoi:thu      Quỹ Hội thu hộ khi TNV đăng ký hoạt động ở Hội; không phải quỹ chi hội, nộp lên Hội thì ghi một khoản chi từ túi này
 //   kt:<khoản thu> Khoản thu khác do Ban Tài chính tạo và chọn giữ riêng (không cộng vào quỹ)
 // Mỗi giao dịch sổ quỹ thuộc một túi (e.pot, hoặc suy ra theo nguồn / chiến dịch). Chuyển / cấp tiền giữa hai túi là bút toán nội bộ
 // (DB.transfers): không đổi tổng tiền, luôn ghi rõ từ túi nào sang túi nào, bao nhiêu, lý do, ai làm.
@@ -11,18 +12,19 @@ const FUND_SUBS = {
   du_ct: 'Dư kinh phí chương trình chuyển về', du_tg: 'Dư tiền tham gia của TNV sung quỹ', kt: 'Khoản thu khác cộng vào quỹ',
   khac: 'Thu khác của chi hội', dau_ky: 'Số dư chuyển từ khóa trước'
 };
-const POT_GROUPS = { quy: 'Quỹ chi hội', tg: 'Tiền tham gia của TNV', ct: 'Kinh phí chương trình', kt: 'Khoản thu giữ riêng' };
+const POT_GROUPS = { quy: 'Quỹ chi hội', tg: 'Tiền tham gia của TNV', ct: 'Kinh phí chương trình', kt: 'Khoản thu giữ riêng', hoi: 'Thu hộ Hội' };
 const colName = id => ((DB.collections || []).find(c => c.id === id) || {}).name || '?';
 const potGroup = p => String(p).split(':')[0];
 function potName(p, short) {
   const [g, k] = String(p).split(':');
-  const n = g === 'quy' ? FUND_SUBS[k] || k : g === 'ct' ? campName(k) : g === 'tg' ? evName(k) : g === 'kt' ? colName(k) : p;
+  const n = g === 'quy' ? FUND_SUBS[k] || k : g === 'ct' ? campName(k) : g === 'tg' ? evName(k) : g === 'kt' ? colName(k) : g === 'hoi' ? 'Quỹ Hội (TNV đóng, chờ nộp lên Hội)' : p;
   return short ? n : `${POT_GROUPS[g] || ''} · ${n}`;
 }
 // Túi của một giao dịch: đã chọn thì theo đó, chưa chọn thì suy ra (dữ liệu cũ, giao dịch tự sinh)
 function potOfEntry(e) {
   if (e.pot) return e.pot;
   if (e.type === 'thu') {
+    if (e.source === 'thu_ho') return 'hoi:thu';
     if (e.source === 'tnv') return e.eventId ? 'tg:' + e.eventId : 'quy:tnv';
     if (e.source === 'ban_hang') return e.campaignId ? 'ct:' + e.campaignId : 'quy:ban_hang';
     if (e.campaignId) return 'ct:' + e.campaignId;
@@ -53,6 +55,7 @@ function allPots() {
     .concat(DB.events.filter(e => e.fee > 0 && termVisible(e)).map(e => 'tg:' + e.id))
     .concat(DB.campaigns.filter(c => c.term === DB.term).map(c => 'ct:' + c.id))
     .concat((DB.collections || []).filter(c => !c.toFund).map(c => 'kt:' + c.id));
+  L.push('hoi:thu');
   Object.keys(potStats()).forEach(p => { if (!L.includes(p)) L.push(p); });
   return L;
 }
@@ -105,6 +108,17 @@ function potTable(rows, sumLabel, opt = {}) {
     ${rows.length > 1 ? `<tr class="grp"><td>${sumLabel}</td><td>${money(T.thu)}</td><td>${money(T.chi)}</td><td>${money(T.vao)}</td><td>${money(T.ra)}</td><td>${money(T.bal)}</td>${bt ? '<td></td>' : ''}</tr>` : ''}</table></div>`;
 }
 const tfBtn = (label, from, to, amt, note) => `<button class="btn sm" onclick="transferForm('${from}','${to}',${amt === '' ? "''" : Math.round(amt)},'${esc(note).replace(/'/g, '&#39;')}')">${label}</button>`;
+// Nộp tiền quỹ Hội đã thu hộ lên Hội: ghi chi thẳng từ túi thu hộ
+function hoiPayForm() {
+  if (!canTransfer()) return toast('Cần quyền "Ghi và xác nhận giao dịch sổ quỹ"');
+  const b = potBal('hoi:thu'); if (b <= 0) return toast('Chưa có tiền quỹ Hội để nộp');
+  modal('Ghi nhận đã nộp quỹ lên Hội', `<p class="small">Đang giữ hộ <b>${money(b)}</b>. Khoản nộp ghi vào sổ quỹ là chi từ túi thu hộ, không trừ vào Quỹ chi hội.</p><div class="grid g2"><div><label>Số tiền nộp (đ)</label><input id="hp_a" type="number" min="1000" step="1000" value="${b}"></div><div><label>Hình thức</label><select id="hp_m">${opts([['ngan_hang', 'Chuyển khoản'], ['tien_mat', 'Tiền mặt']])}</select></div></div><label>Ghi chú</label><input id="hp_n" placeholder="VD: nộp quỹ Hội quý 4, người nhận, số biên nhận">`,
+    [{ label: 'Ghi nhận đã nộp', run() {
+      const a = Number(v('hp_a')), left = potBal('hoi:thu'); if (!(a > 0)) { toast('Nhập số tiền'); return false; } if (a > left) { toast(`Chỉ đang giữ hộ ${money(left)}`); return false; }
+      DB.ledger.entries.unshift({ id: nid('e'), at: Date.now(), type: 'chi', amount: a, method: v('hp_m'), desc: 'Nộp quỹ lên Hội' + (v('hp_n') ? ': ' + v('hp_n') : ''), ref: '', status: 'xac_nhan', source: '', campaignId: '', eventId: '', pot: 'hoi:thu' });
+      audit('Nộp quỹ lên Hội', money(a) + (v('hp_n') ? ' · ' + v('hp_n') : '')); toast('Đã ghi nhận nộp ' + money(a));
+    } }]);
+}
 function finPots() {
   const S = potStats(), b = ledgerBalance(), all = Object.values(S).reduce((a, s) => a + s.bal, 0), cash = b.cash + b.bank, bal = p => potBal(p, S);
   const fund = Object.keys(FUND_SUBS).map(k => ({ p: 'quy:' + k, hl: k === 'tnv', btns: bal('quy:' + k) > 0 ? [tfBtn('Cấp / chuyển', 'quy:' + k, '', '', '')] : [] }));
@@ -126,6 +140,7 @@ function finPots() {
     <div class="card"><h2>2. Tiền tham gia của TNV · tách riêng theo sự kiện</h2><p class="small muted">Tiền TNV (thành viên và TNV ngoài) đóng khi tham gia chương trình, chỉ dùng cho ăn uống, đi lại, sinh hoạt của TNV. Không phải kinh phí tổ chức, không phải quỹ.</p>${potTable(tgRows, 'Tổng tiền tham gia', { S, head: 'Sự kiện' })}</div>
     <div class="card"><h2>3. Kinh phí chương trình · theo chiến dịch</h2>${potTable(ctRows, 'Tổng kinh phí chương trình', { S, head: 'Chiến dịch' })}</div>
     ${ktRows.length ? `<div class="card"><h2>4. Khoản thu khác giữ riêng</h2>${potTable(ktRows, 'Tổng khoản giữ riêng', { S, head: 'Khoản thu' })}</div>` : ''}
+    <div class="card"><h2>${ktRows.length ? 5 : 4}. Thu hộ quỹ Hội</h2><p class="small muted">Tiền quỹ Hội của người đăng ký hoạt động ở Hội. Chi hội chỉ giữ hộ, không tính vào Quỹ chi hội.</p>${potTable([{ p: 'hoi:thu', extra: `${DB.dues.filter(d => d.status === 'xac_nhan' && d.quarter && dSplit(d).h).length} lượt đã đóng`, btns: bal('hoi:thu') > 0 ? ['<button class="btn sm" onclick="hoiPayForm()">Đã nộp lên Hội</button>'] : [] }], '', { S })}</div>
     <div class="note ${all === cash ? '' : 'warn'} small">Cộng tất cả các túi: <b>${money(all)}</b> · Tiền mặt + ngân hàng theo sổ quỹ: <b>${money(cash)}</b> · ${all === cash ? tag('Khớp', 'ok') : tag('Lệch ' + money(all - cash), 'bad')}</div>
     <div class="card"><h2>Lịch sử chuyển / cấp tiền (${T.length})</h2><div class="tw"><table class="t small"><tr><th>Mã</th><th>Lúc</th><th>Từ túi</th><th></th><th>Sang túi</th><th>Số tiền</th><th>Lý do</th><th>Người làm</th></tr>
       ${T.map(t => `<tr><td style="white-space:nowrap">${t.code}</td><td>${fdt(t.at)}</td><td><a href="#finance/pot/${t.from}">${esc(potName(t.from))}</a></td><td>→</td><td><a href="#finance/pot/${t.to}">${esc(potName(t.to))}</a></td><td><b>${money(t.amount)}</b></td><td>${esc(t.note)}</td><td>${t.auto ? 'Tự động' : esc(uname(t.uid))}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Chưa có lần chuyển nào</td></tr>'}</table></div></div>`;
@@ -177,7 +192,8 @@ let KO_G = [], KO_PICK = []; // KO_PICK: các nhóm người dùng đã tick (đ
 function colGroups(M = colMembers()) {
   const G = [['all', 'Tất cả thành viên đang hoạt động', M.map(u => u.id)]];
   Object.entries(LEVELS).forEach(([k, n]) => { const ids = M.filter(u => levelOf(u) === k).map(u => u.id); if (ids.length) G.push(['lv:' + k, n, ids]); });
-  const act = M.filter(u => qActive(u)).map(u => u.id); if (act.length) G.push(['lv:dk', 'Đã đăng ký hoạt động ' + qLabel(curQuarter()), act]);
+  const act = M.filter(u => qActive(u)).map(u => u.id); if (act.length) G.push(['lv:dk', 'Đăng ký ở Chi hội ' + qLabel(curQuarter()), act]);
+  const hoi = M.filter(u => qInHoi(u)).map(u => u.id); if (hoi.length) G.push(['lv:hoi', 'Đăng ký ở Hội ' + qLabel(curQuarter()), hoi]);
   BANS.forEach(b => { const ids = M.filter(u => u.ban === b).map(u => u.id); if (ids.length) G.push(['ban:' + b, b, ids]); });
   DB.events.filter(e => termVisible(e)).sort((a, b) => b.start - a.start).slice(0, 15).forEach(e => { const ids = e.regs.map(r => r.uid).filter(id => M.some(u => u.id === id)); if (ids.length) G.push(['ev:' + e.id, 'Đăng ký: ' + e.name, ids]); });
   return G;
@@ -320,10 +336,10 @@ function colClose(id) {
 // Ban Tài chính ghi nhận trực tiếp một người đã nộp tiền (nộp tiền mặt tại chỗ, TNV ngoài không có tài khoản…)
 function recordPaid(kind, key, uid) {
   const e = kind === 'phi' ? evt(key) : null, c = kind === 'kt' ? DB.collections.find(x => x.id === key) : null, bu = kind === 'bu' ? compOf(key) : null, amount = e ? e.fee : c ? c.amount : bu ? bu.pay : duesAmt(user(uid), key);
-  const label = e ? `tiền tham gia "${e.name}"` : c ? `"${c.name}"` : bu ? `tiền bù theo phiếu ${bu.code}` : 'quỹ ' + qLabel(key);
+  const label = e ? `tiền tham gia "${e.name}"` : c ? `"${c.name}"` : bu ? `tiền bù theo phiếu ${bu.code}` : 'quỹ ' + qLabel(key) + duesNote(duesParts(user(uid), key));
   modal('Ghi nhận đã thu', `<p class="small">${esc(uname(uid))} · ${esc(label)} · <b>${money(amount)}</b></p><label>Hình thức</label><select id="rp_m">${opts([['tien_mat', 'Tiền mặt'], ['chuyen_khoan', 'Chuyển khoản']])}</select><label>Ghi chú</label><input id="rp_n" placeholder="VD: nộp tại buổi tập trung">`,
     [{ label: 'Ghi nhận', run() {
-      const d = { id: nid('du'), code: genCode(kind === 'phi' ? CODE.fee : kind === 'kt' ? CODE.colPay : bu ? CODE.buPay : CODE.dues, DB.dues), uid, kind, quarter: kind === 'quy' ? key : '', eventId: e ? e.id : '', colId: c ? c.id : '', compId: bu ? bu.id : '', amount, method: v('rp_m'), proof: '', note: v('rp_n') || 'Ban Tài chính ghi nhận trực tiếp', status: 'xac_nhan', at: Date.now(), confirmedBy: ME.id, confirmedAt: Date.now() };
+      const d = { id: nid('du'), code: genCode(kind === 'phi' ? CODE.fee : kind === 'kt' ? CODE.colPay : bu ? CODE.buPay : CODE.dues, DB.dues), uid, kind, quarter: kind === 'quy' ? key : '', eventId: e ? e.id : '', colId: c ? c.id : '', compId: bu ? bu.id : '', amount, parts: kind === 'quy' ? duesParts(user(uid), key) : undefined, method: v('rp_m'), proof: '', note: v('rp_n') || 'Ban Tài chính ghi nhận trực tiếp', status: 'xac_nhan', at: Date.now(), confirmedBy: ME.id, confirmedAt: Date.now() };
       DB.dues.push(d); ledgerForDues(d); audit('Ghi nhận đã thu', `${d.code} ${uname(uid)} ${payLabel(d)}`); notify([uid], `Ban Tài chính đã ghi nhận bạn đóng ${payLabel(d)}`, 'finance/dues');
       toast('Đã ghi nhận ' + d.code);
     } }]);
@@ -332,6 +348,11 @@ function recordPaid(kind, key, uid) {
 function ledgerForDues(d) {
   const e = d.eventId ? evt(d.eventId) : null, c = d.colId ? DB.collections.find(x => x.id === d.colId) : null;
   const bu = d.compId ? compOf(d.compId) : null, pot = e ? 'tg:' + e.id : c ? colPot(c) : bu ? buPot(bu) : 'quy:tnv';
+  // Quỹ quý có phần Hội: tách hai dòng sổ quỹ, phần Hội vào túi thu hộ
+  if (d.quarter && dSplit(d).h) {
+    const p = dSplit(d), add = (amount, name, source, pot) => { if (amount) DB.ledger.entries.unshift({ id: nid('e'), at: Date.now(), type: 'thu', amount, method: d.method === 'tien_mat' ? 'tien_mat' : 'ngan_hang', desc: `${d.code} Quỹ ${name} ${qLabel(d.quarter)} – ${uname(d.uid)}`, ref: d.id, status: 'xac_nhan', source, campaignId: '', eventId: '', pot }); };
+    add(p.h, 'Hội', 'thu_ho', 'hoi:thu'); add(p.ch, 'Chi hội', 'tnv', 'quy:tnv'); return;
+  }
   if (bu) { bu.status = 'xong'; notify([bu.by], `Phiếu bù ${bu.code} đã nhận đủ tiền`, 'shop/bu'); }
   DB.ledger.entries.unshift({ id: nid('e'), at: Date.now(), type: 'thu', amount: d.amount, method: d.method === 'tien_mat' ? 'tien_mat' : 'ngan_hang', desc: `${d.code} ${payLabel(d)} – ${uname(d.uid)}`, ref: d.id, status: 'xac_nhan', source: bu ? 'khac' : 'tnv', campaignId: e ? e.campaignId : c ? c.campaignId : potGroup(pot) === 'ct' ? pot.slice(3) : '', eventId: e ? e.id : '', pot });
 }

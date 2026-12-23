@@ -141,7 +141,7 @@ function kpiForm(id, cid) {
     <div><label>Điều chỉnh theo kết quả đợt trước</label><select id="kf_p" onchange="document.getElementById('kf_pw').style.display=this.value?'':'none'"><option value="">Không, chia đều</option>${opts(DB.kpis.filter(x => x.id !== id).map(x => [x.id, `${x.name} · ${campName(x.campaignId)}`]))}</select></div></div>
     <div id="kf_pw" style="display:none"><label>Mức điều chỉnh (% phần vượt / thiếu so với trung bình của ban)</label><input id="kf_pc" type="number" min="0" max="100" value="10" style="max-width:140px"><p class="small muted">Tổng của ban vẫn bằng chỉ tiêu × số người; chỉ chia lại giữa các bạn trong ban.</p></div>
     ${k ? chk('kf_re', false, 'Đặt lại chỉ tiêu cho mọi người (bỏ các chỉnh sửa riêng)') : ''}
-    <label>Ai nhận KPI <span class="muted">(chỉ gồm người đã đăng ký hoạt động quý này)</span></label>${colPicker(k ? k.uids : [], [], [], pool)}`,
+    <label>Ai nhận KPI <span class="muted">(chỉ gồm người đăng ký hoạt động ở Chi hội quý này)</span></label>${colPicker(k ? k.uids : [], [], [], pool)}`,
     [{ label: k ? 'Lưu' : 'Giao KPI và thông báo', run() {
       const uids = koSel(), base = Number(v('kf_b')), from = dayStart(new Date(v('kf_f') + 'T00:00')), to = dayStart(new Date(v('kf_t') + 'T00:00')) + DAY - 1;
       if (!v('kf_n') || !(base > 0)) { toast('Cần tên đợt và chỉ tiêu'); return false; } if (!(to > from)) { toast('Ngày kết thúc phải sau ngày bắt đầu'); return false; } if (!uids.length) { toast('Chọn ít nhất một người'); return false; }

@@ -1,6 +1,6 @@
 // ===== Lõi: lưu trữ cục bộ, phân quyền, giao diện chung =====
 // Đọc PROJECT.md trước khi sửa. Đổi cấu trúc dữ liệu thì tăng DB_VERSION (và v trong data.js).
-const KEY = 'tnv_demo_v1', DB_VERSION = 10;
+const KEY = 'tnv_demo_v1', DB_VERSION = 11;
 let DB, ME = null, ROUTE = 'dashboard', PARAM = '', UI = {};
 
 const ROLES = { SA: 'Super Admin', CHT: 'Chi hội trưởng', CHP: 'Chi hội phó', TBTC: 'Trưởng ban Tài chính', TBNS: 'Trưởng ban Nhân sự', TBHC: 'Trưởng ban Hậu cần', TB: 'Trưởng ban', PB: 'Phó ban', TNV: 'Tình nguyện viên' };
@@ -83,7 +83,7 @@ const BAN_GRANTS = {
 };
 // Tiền tố mã tự sinh: XXX-năm-số thứ tự
 const CODE = { order: 'ORD', expense: 'EXP', income: 'INC', campaign: 'CMP', event: 'EVT', report: 'RPT', complaint: 'CPL', dues: 'QUY', fee: 'TG', colPay: 'KT', collection: 'KTK', transfer: 'CQ', wave: 'WAV', kpi: 'KPI', session: 'GQ', comp: 'BU', buPay: 'TB', sponsor: 'NTT', gift: 'TT', task: 'CV', plan: 'KH' };
-const SOURCES = { ban_hang: 'Bán hàng', gay_quy: 'Gây quỹ tập thể', tai_tro: 'Tài trợ', tnv: 'Thu từ TNV', khac: 'Thu khác' };
+const SOURCES = { ban_hang: 'Bán hàng', gay_quy: 'Gây quỹ tập thể', tai_tro: 'Tài trợ', tnv: 'Thu từ TNV', thu_ho: 'Thu hộ quỹ Hội', khac: 'Thu khác' };
 
 // ---------- lưu trữ ----------
 function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { reportError('Lưu dữ liệu', e.message); } }
