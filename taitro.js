@@ -28,7 +28,7 @@ VIEWS.sponsors = {
     if (p0 === 't') { const t = teamOf(p1); return t && (spSeeAll() || t.members.includes(ME.id)) ? teamDetail(t) : '<p>Không xem được đội này.</p>'; }
     const s = spOf(p0); if (s) return spVisible(s) ? spDetail(s) : '<p>Bạn chỉ xem được nhà tài trợ do mình hoặc đội của mình phụ trách.</p>';
     const wait = DB.gifts.filter(g => g.status === 'cho' && canGiftOk(g)).length, tabs = [['list', 'Nhà tài trợ'], ['gifts', `Khoản tài trợ${wait ? ` (${wait} chờ)` : ''}`], ['teams', 'Đội tìm tài trợ']], tab = tabs.some(t => t[0] === p0) ? p0 : 'list';
-    return `<div class="row between"><div><h1>Nhà tài trợ</h1><p class="sub">${spSeeAll() ? 'Quản lý hồ sơ, khoản tài trợ và xếp hạng nhà tài trợ.' : 'Bạn thấy các nhà tài trợ do mình hoặc đội của mình phụ trách.'}</p></div><div class="row">${canSp() ? '<button class="btn" onclick="rankForm()">Cấu hình hạng</button>' : ''}<button class="btn pri" onclick="spForm()">${icon('plus', 15)} Thêm nhà tài trợ</button></div></div>
+    return `<div class="row between"><div><h1>Nhà tài trợ</h1><p class="sub">${spSeeAll() ? 'Quản lý hồ sơ, khoản tài trợ và xếp hạng nhà tài trợ.' : 'Bạn thấy các nhà tài trợ do mình hoặc đội của mình phụ trách.'}</p></div><div class="row">${canSp() ? `<button class="btn" onclick="${seesMoney() && modOn('finance') ? "location.hash='#finance/config'" : 'rankForm()'}">Mốc xếp hạng</button>` : ''}<button class="btn pri" onclick="spForm()">${icon('plus', 15)} Thêm nhà tài trợ</button></div></div>
       <div class="tabs">${tabs.map(t => `<a href="#sponsors/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>${{ list: spList, gifts: giftList, teams: teamList }[tab]()}`;
   }
 };
@@ -116,13 +116,13 @@ function teamDetail(t) {
     <div class="grid g2"><div class="card"><h2>Thành viên</h2><table class="t small">${t.members.map(id => `<tr><td>${esc(uname(id))} ${id === t.leader ? tag('Đội trưởng', 'pri') : ''}</td><td class="r">${sp.filter(s => s.owner === id).length} nhà tài trợ · ${money(by(id))}</td></tr>`).join('')}</table></div>
     <div class="card"><h2>Nhà tài trợ của đội</h2>${sp.map(s => `<div class="nrow row between"><a href="#sponsors/${s.id}">${esc(s.name)}</a>${tag(...SP_ST[s.status])}</div>`).join('') || '<p class="muted small">Chưa có nhà tài trợ nào.</p>'}</div></div><h2>Khoản tài trợ</h2>${giftRows(G.sort((a, b) => b.date - a.date), true)}`;
 }
-// ----- Cấu hình hạng -----
+// ----- Mốc xếp hạng (mở từ Thiết lập tài chính) -----
 let RK = [];
 function rankForm() {
   if (!canSp()) return toast('Bạn không có quyền này'); RK = ranks().reverse().map(r => ({ ...r }));
-  modal('Cấu hình hạng nhà tài trợ', '<p class="small muted">Hạng tính theo tổng giá trị đã nhận, gồm hiện kim và hiện vật, dịch vụ quy đổi. Đổi mốc thì mọi nhà tài trợ được xếp lại ngay.</p><div id="rk_l"></div><a onclick="RK.push({name:\'\',min:0});rkRender()">Thêm hạng</a>', [{ label: 'Lưu', run() {
+  modal('Mốc xếp hạng nhà tài trợ', '<p class="small muted">Hạng tính theo tổng giá trị đã nhận, gồm hiện kim và hiện vật, dịch vụ quy đổi. Đổi mốc thì mọi nhà tài trợ được xếp lại ngay.</p><div id="rk_l"></div><a onclick="RK.push({name:\'\',min:0});rkRender()">Thêm hạng</a>', [{ label: 'Lưu', run() {
     if (!RK.length || RK.some(r => !r.name.trim() || !(r.min > 0))) { toast('Mỗi hạng cần tên và mốc lớn hơn 0'); return false; } if (new Set(RK.map(r => r.min)).size < RK.length || new Set(RK.map(r => r.name.trim())).size < RK.length) { toast('Tên hoặc mốc bị trùng'); return false; }
-    DB.config.ranks = RK.map(r => ({ name: r.name.trim(), min: r.min })).sort((a, b) => a.min - b.min); UI.sp.rank = ''; audit('Đổi cấu hình hạng tài trợ', DB.config.ranks.map(r => `${r.name} ${money(r.min)}`).join(', '));
+    DB.config.ranks = RK.map(r => ({ name: r.name.trim(), min: r.min })).sort((a, b) => a.min - b.min); UI.sp.rank = ''; audit('Đổi mốc xếp hạng tài trợ', DB.config.ranks.map(r => `${r.name} ${money(r.min)}`).join(', '));
   } }]); rkRender();
 }
 function rkRender() { document.getElementById('rk_l').innerHTML = RK.map((r, i) => `<div class="row" style="margin:6px 0;flex-wrap:nowrap"><input value="${esc(r.name)}" placeholder="Tên hạng" oninput="RK[${i}].name=this.value"><input type="number" min="0" step="100000" value="${r.min}" oninput="RK[${i}].min=Number(this.value)"><button class="btn sm bad" title="Bỏ hạng" onclick="RK.splice(${i},1);rkRender()">${icon('x', 14)}</button></div>`).join(''); }

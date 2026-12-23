@@ -174,7 +174,7 @@ UI.kt = { open: '' };
 function duesKt() {
   const L = (DB.collections || []).filter(c => c.term === DB.term).sort((a, b) => b.at - a.at), mng = can('dues.confirm');
   return `<div class="row between" style="margin-bottom:10px"><p class="small muted" style="margin:0;max-width:720px">Các khoản Ban Tài chính tự tạo, ví dụ tiền thuê xe, ăn uống, sinh nhật TNV. Chọn ai phải đóng (cả chi hội, theo ban, theo người đăng ký sự kiện hoặc tick từng người), gắn mã QR chuyển khoản; tạo xong hệ thống gửi thông báo đến đúng những người đó. Mỗi khoản chọn <b>cộng vào Quỹ chi hội</b> hoặc <b>giữ riêng</b>.</p>
-      ${mng ? `<div class="row"><button class="btn" onclick="qrConfigModal()">Mã QR chung${DB.config.qr ? '' : ' (chưa có)'}</button><button class="btn pri" onclick="collectionForm()">${icon('plus', 15)} Tạo khoản thu</button></div>` : ''}</div>
+      ${mng ? `<div class="row"><button class="btn" onclick="${seesMoney() ? "location.hash='#finance/config'" : 'qrConfigModal()'}">Mã QR chung${DB.config.qr ? '' : ' (chưa có)'}</button><button class="btn pri" onclick="collectionForm()">${icon('plus', 15)} Tạo khoản thu</button></div>` : ''}</div>
     ${L.map(c => { const T = colTargets(c), st = T.map(u => colState(u.id, c.id)), got = DB.dues.filter(d => d.colId === c.id && d.status === 'xac_nhan').reduce((s, d) => s + d.amount, 0), open = UI.kt.open === c.id, q = qrInfo('kt', c.id);
       return `<div class="card"><div class="row between"><div><h2 style="margin:0">${esc(c.name)} <span class="small muted">${c.code}</span></h2>
         <div class="small muted" style="margin-top:4px">${money(c.amount)}/người · ${esc(colScope(c))} (${T.length} người) · hạn ${fd(c.deadline)}${c.campaignId ? ' · ' + esc(campName(c.campaignId)) : ''} · tạo bởi ${esc(uname(c.creator))}</div></div>
@@ -227,7 +227,7 @@ function koDesc(sel) {
   return groups.length ? groups.map(g => g[1]).join(', ') + (extra ? ` + ${extra} người chọn riêng` : '') : `${sel.length} người chọn riêng`;
 }
 
-// ----- Mã QR chuyển khoản: mã chung của chi hội (Cấu hình) hoặc mã riêng cho từng khoản thu. Ảnh lưu ngay trên máy -----
+// ----- Mã QR chuyển khoản: mã chung của chi hội (Thiết lập tài chính) hoặc mã riêng cho từng khoản thu. Ảnh lưu ngay trên máy -----
 let QR_TMP = null;
 function qrUpload(inp, imgId) {
   const f = inp.files[0]; if (!f) return; if (!/^image\//.test(f.type)) return toast('Chọn file ảnh (PNG, JPG)');
@@ -259,11 +259,11 @@ const bankFields = (b, p) => `<div class="grid g3"><div><label>Ngân hàng</labe
 const bankRead = p => ({ name: v(p + '_bn'), acc: v(p + '_ba'), holder: v(p + '_bh') });
 const qrImgTag = (id, src) => `<img id="${id}" src="${src || ''}" alt="Mã QR" style="width:120px;height:120px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff;${src ? '' : 'display:none'}">`;
 function qrConfigCard() {
-  return `<div class="card" style="max-width:560px"><h2>Mã QR chuyển khoản chung</h2><p class="small muted">Hiện cho thành viên khi đóng quỹ quý, tiền tham gia và các khoản thu chọn "dùng mã QR chung". Ảnh chỉ lưu trên máy này.</p>
+  return `<div class="card"><h2>Mã QR chuyển khoản chung</h2><p class="small muted">Hiện cho thành viên khi đóng quỹ quý, tiền tham gia và các khoản thu chọn "dùng mã QR chung". Ảnh chỉ lưu trên máy này.</p>
     <div class="row" style="align-items:flex-start;gap:12px">${qrImgTag('cf_qrimg', DB.config.qr)}<div style="flex:1"><label>Chọn ảnh QR (xuất từ app ngân hàng)</label><input type="file" accept="image/*" onchange="qrUpload(this,'cf_qrimg')"></div></div>
     ${bankFields(DB.config.bank, 'cf')}<div class="row end" style="margin-top:10px">${DB.config.qr ? '<button class="btn" onclick="saveQr(true)">Gỡ mã QR</button>' : ''}<button class="btn pri" onclick="saveQr()">Lưu mã QR</button></div></div>`;
 }
-// Ban Tài chính (quyền xác nhận quỹ) đổi mã QR chung ngay ở tab Khoản thu, không cần quyền Cấu hình
+// Dành cho người xác nhận quỹ nhưng không mở được tab Thiết lập tài chính
 function qrConfigModal() {
   if (!can('dues.confirm') && !can('fin.config')) return toast('Cần quyền của Ban Tài chính');
   QR_TMP = null;

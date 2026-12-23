@@ -24,7 +24,7 @@ function promote(id) {
 }
 
 // ---------- Đăng ký hoạt động quý ----------
-// DB.qrounds: mỗi quý một đợt {quarter, TV, CTV (quỹ Chi hội), HTV, HCTV (quỹ Hội), deadline, status}; mở được nhiều quý một lần, sửa được mức quỹ sau khi mở (chỉ tính lại người chưa đóng)
+// DB.qrounds: mỗi quý một đợt {quarter, TV, CTV (quỹ Chi hội), HTV, HCTV (quỹ Hội), deadline, status}; mức quỹ chép từ Thiết lập tài chính lúc mở, đổi ở đó và chọn quý áp dụng
 // DB.qregs: {uid, quarter, status 'dk' | 'nghi', scope 'ch' | 'hoi' | 'both', parts {ch, h}, amount = ch + h}. Chỉ người đã đăng ký mới phát sinh quỹ quý.
 // Đăng ký "chỉ Hội" thì không tính là hoạt động ở Chi hội và không được giao KPI. Quỹ Hội là tiền thu hộ, vào túi hoi:thu.
 const Q_SCOPE = { ch: 'Chỉ Chi hội', hoi: 'Chỉ Hội', both: 'Cả Chi hội và Hội' };
@@ -155,20 +155,15 @@ function qManage() {
     ${L.map(u => { const s = qState(u, q), g = qRegOf(u.id, q), ds = duesState(u.id, q); return `<tr><td>${esc(who(u))}</td><td class="small">${esc(u.ban)}</td><td>${levelTag(u)}</td><td>${qTag(u, q)}${g ? `<div class="small muted">${fdt(g.at)}${g.late ? ' · muộn' : ''}${g.reason ? ' · ' + esc(g.reason) : ''}${g.by !== u.id ? ' · ghi hộ bởi ' + esc(uname(g.by)) : ''}</div>` : ''}</td>
       ${pay ? `<td>${s === 'dk' && duesAmt(u, q) ? `${money(duesAmt(u, q))} ${!qDue(q) && unpaid(ds) ? tag('Chưa đến kỳ') : tag(...DUES_STATUS[ds])}<div class="small muted">${partsText(duesParts(u, q))}</div>` : '—'}</td>` : ''}<td><div class="row">${!['cho', 'xac_nhan'].includes(ds) ? `<button class="btn sm" onclick="qSetForm('${u.id}','${q}')">${s === 'dk' ? 'Đổi kiểu' : 'Hoạt động'}</button>` : ''}${s !== 'nghi' && !['cho', 'xac_nhan'].includes(ds) ? `<button class="btn sm" onclick="qSet('${u.id}','${q}','nghi')">Không hoạt động</button>` : ''}</div></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Không có ai trong bộ lọc này</td></tr>'}</table></div>`;
 }
-// Mở một hoặc nhiều quý một lần (mức quỹ chung, hạn riêng từng quý); hoặc sửa hạn / ghi chú của một đợt
+// Mở một hoặc nhiều quý một lần (hạn riêng từng quý); hoặc sửa hạn / lời nhắn của một đợt. Mức quỹ lấy từ Tài chính → Thiết lập tài chính
 let QF_ROWS = [];
-// Mức quỹ ít khi đổi nên thu gọn thành một dòng, bấm mới hiện 4 ô
-function qRateOpen() { document.getElementById('qf_sum').style.display = 'none'; document.getElementById('qf_rates').style.display = ''; }
 function qRoundForm(q) {
   if (!canQuarter()) return toast('Bạn không có quyền mở đợt đăng ký');
-  const r = q && roundOf(q), rate = k => qRate0(r || {}, k), qStart = x => { const [y, n] = x.split('-Q').map(Number); return new Date(y, n * 3 - 3, 10).getTime(); }; QF_ROWS = r ? [q] : qOpenable();
-  const inp = (id, label, val) => `<div><label>${label}</label><input id="${id}" type="number" min="0" step="10000" value="${val || 0}"></div>`;
+  const r = q && roundOf(q), M = Object.fromEntries(Object.keys(DUES_KEYS).map(k => [k, qRate0(r || {}, k)])), qStart = x => { const [y, n] = x.split('-Q').map(Number); return new Date(y, n * 3 - 3, 10).getTime(); }; QF_ROWS = r ? [q] : qOpenable();
   const dl = x => toDay(r ? r.deadline : Math.max(qStart(x), Date.now() + 10 * DAY));
   modal(r ? 'Sửa đợt ' + qLabel(q) : 'Mở đợt đăng ký hoạt động quý', `${r ? `<label>Hạn đăng ký</label><input id="qf_d0" type="date" value="${dl(q)}">` : `<div class="row between"><label style="margin:0">Mở những quý nào (chọn được nhiều quý)</label><a class="small" onclick="document.querySelectorAll('[id^=qf_c]').forEach(c=>c.checked=true)">Chọn tất cả</a></div>
       ${QF_ROWS.map((x, i) => `<div class="qrow"><label class="chk"><input type="checkbox" id="qf_c${i}" ${i ? '' : 'checked'}> <b>${qLabel(x)}</b></label><span class="small muted">hạn đăng ký</span><input id="qf_d${i}" type="date" value="${dl(x)}"></div>`).join('')}`}
-    <div class="note row between small" id="qf_sum"><span>Mức quỹ mỗi quý · Thành viên: Chi hội <b>${money(rate('TV'))}</b>, Hội <b>${money(rate('HTV'))}</b> · CTV: Chi hội <b>${money(rate('CTV'))}</b>, Hội <b>${money(rate('HCTV'))}</b></span><a onclick="qRateOpen()">Đổi mức quỹ</a></div>
-    <div id="qf_rates" style="display:none"><div class="grid g2">${inp('qf_tv', 'Quỹ Chi hội · Thành viên (đ)', rate('TV'))}${inp('qf_ctv', 'Quỹ Chi hội · CTV (đ)', rate('CTV'))}${inp('qf_htv', 'Quỹ Hội · Thành viên (đ)', rate('HTV'))}${inp('qf_hctv', 'Quỹ Hội · CTV (đ)', rate('HCTV'))}</div>
-    <p class="small muted">${r ? `<b>${qUnpaidRegs(q).length} người</b> đã đăng ký mà chưa đóng được tính lại và nhận thông báo. ${DB.qregs.filter(g => g.quarter === q && g.status === 'dk' && qLocked(g.uid, q)).length} người đã đóng hoặc đang chờ xác nhận giữ nguyên số tiền cũ.` : 'Áp dụng cho mọi quý vừa chọn. Đăng ký cả Chi hội và Hội thì đóng tổng hai mức. Quỹ Hội không thu qua Chi hội thì để 0. Muốn đổi mức mặc định thì vào Tài chính → Cấu hình.'}</p></div>
+    <div class="note small">Mức quỹ mỗi quý lấy theo Thiết lập tài chính. ${ratesText(M)}.${canDuesCfg() && seesMoney() ? ` <a onclick="closeModal();location.hash='#finance/config'">Đổi mức quỹ</a>` : ''}</div>
     <label>Lời nhắn</label><input id="qf_n" value="${esc(r ? r.note : '')}" placeholder="VD: quý này có chiến dịch Tết, mong mọi người tham gia đủ">
 ${r ? '' : '<p class="small muted">Mỗi người chỉ nhận một thông báo cho tất cả các quý vừa mở.</p>'}`,
     [{ label: r ? 'Lưu' : 'Mở đợt và thông báo', run() {
@@ -176,18 +171,10 @@ ${r ? '' : '<p class="small muted">Mỗi người chỉ nhận một thông báo
       if (!P.length) { toast('Chọn ít nhất một quý'); return false; }
       if (P.some(x => !x[1])) { toast('Chọn hạn đăng ký cho từng quý'); return false; }
       const end = d => dayStart(new Date(d + 'T00:00')) + DAY - 1;
-      const M = { TV: Number(v('qf_tv')), CTV: Number(v('qf_ctv')), HTV: Number(v('qf_htv')), HCTV: Number(v('qf_hctv')) };
-      if (!(M.TV > 0 && M.CTV > 0)) { qRateOpen(); toast('Nhập mức quỹ Chi hội của Thành viên và CTV'); return false; }
-      if (!(M.HTV >= 0 && M.HCTV >= 0)) { qRateOpen(); toast('Mức quỹ Hội không được âm'); return false; }
       if (r) {
-        const oldD = r.deadline, deadline = end(P[0][1]), N = { TV: 'Chi hội TV', CTV: 'Chi hội CTV', HTV: 'Hội TV', HCTV: 'Hội CTV' };
-        const chg = Object.keys(M).filter(k => M[k] !== qRate0(r, k)).map(k => `${N[k]} ${money(qRate0(r, k))}→${money(M[k])}`);
-        Object.assign(r, M, { deadline, note: v('qf_n') });
-        const L = chg.length ? qRepriceRound(q) : [];
-        L.forEach(g => notify([g.uid], `Mức quỹ ${qLabel(q)} đã đổi, số tiền của bạn giờ là ${money(g.amount)}`, 'finance/dues/mine'));
+        const oldD = r.deadline, deadline = end(P[0][1]); Object.assign(r, { deadline, note: v('qf_n') });
         if (oldD !== deadline && r.status === 'open') notify(qMembers(q).filter(u => qState(u, q) === 'none').map(u => u.id), `Hạn đăng ký hoạt động ${qLabel(q)} đổi thành ${fd(deadline)}`, 'quarter');
-        if (oldD !== deadline) chg.push(`hạn ${fd(oldD)}→${fd(deadline)}`);
-        audit('Sửa đợt đăng ký quý', `${qLabel(q)}${chg.length ? ': ' + chg.join(', ') : ''}`); toast(`Đã lưu ${qLabel(q)}${L.length ? `, tính lại quỹ cho ${L.length} người chưa đóng` : ''}`); return;
+        audit('Sửa đợt đăng ký quý', `${qLabel(q)}${oldD !== deadline ? `: hạn ${fd(oldD)}→${fd(deadline)}` : ''}`); toast('Đã lưu ' + qLabel(q)); return;
       }
       P.forEach(([x, d]) => DB.qrounds.push(Object.assign({ id: nid('qd'), quarter: x, deadline: end(d), note: v('qf_n'), status: 'open', creator: ME.id, at: Date.now() }, M))); UI.qh.q = P[0][0];
       const txt = P.map(([x, d]) => `${qLabel(x)} (hạn ${fd(end(d))})`).join(', ');

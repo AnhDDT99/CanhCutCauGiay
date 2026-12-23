@@ -34,7 +34,7 @@ VIEWS.finance = {
     if (x) return voucherVisible(x) ? voucherDetail(x) : '<p>Bạn không có quyền xem phiếu này.</p>';
     const m = seesMoney(), [p0, p1] = PARAM.split('/');
     const dueN = ME.role === 'SA' ? 0 : myUnpaid().length;
-    const tabs = (m ? [['dash', 'Tổng quan'], ['list', 'Phiếu thu/chi'], ['ledger', 'Sổ quỹ'], ['pots', 'Quỹ & các túi tiền'], ['dues', 'Thu từ TNV'], can('fin.reconcile') && ['reconcile', 'Đối soát cuối kỳ'], ['report', 'Báo cáo khóa ' + DB.term], can('fin.config') && ['config', 'Cấu hình']]
+    const tabs = (m ? [['dash', 'Tổng quan'], ['list', 'Phiếu thu/chi'], ['ledger', 'Sổ quỹ'], ['pots', 'Quỹ & các túi tiền'], ['dues', 'Thu từ TNV'], can('fin.reconcile') && ['reconcile', 'Đối soát cuối kỳ'], ['report', 'Báo cáo khóa ' + DB.term], canSetup() && ['config', 'Thiết lập tài chính']]
       : [['dues', 'Đóng quỹ & tiền tham gia' + (dueN ? ` (${dueN})` : '')], ['list', 'Phiếu đề xuất của tôi']]).filter(Boolean);
     if (p0 === 'pot' && m) return potDetail(PARAM.slice(4));
     if (canOwed()) tabs.splice(m ? 5 : 1, 0, ['owed', 'Ai đã đóng / còn nợ']);
@@ -166,19 +166,47 @@ function doReconcile() {
 }
 // Thống kê tiền theo chiến dịch (cid = '' là các khoản chung của khóa, không gắn chiến dịch)
 // campFinance, campFinanceHtml, finReport: xem quy.js (tách túi tiền)
+// ---------- Thiết lập tài chính: mọi mức tiền, mã QR, ngưỡng, mốc hạng đặt ở một chỗ, các phần khác chỉ lấy ra dùng ----------
+// Mức quỹ quý: quyền fin.config, hoặc vừa quản lý đợt quý vừa xác nhận quỹ (mặc định Trưởng ban Tài chính)
+const canDuesCfg = () => can('fin.config') || (can('quarter.manage') && can('dues.confirm'));
+const canSetup = () => can('fin.config') || can('dues.confirm') || canSp();
+const DUES_KEYS = { TV: 'dues', CTV: 'duesCTV', HTV: 'duesH', HCTV: 'duesHCTV' };
+const cfgRates = () => Object.fromEntries(Object.entries(DUES_KEYS).map(([k, c]) => [k, DB.config[c] || 0]));
+const ratesText = M => `Thành viên: Chi hội ${money(M.TV)}, Hội ${money(M.HTV)} · CTV: Chi hội ${money(M.CTV)}, Hội ${money(M.HCTV)}`;
+const roundDiff = r => Object.entries(cfgRates()).some(([k, x]) => qRate0(r, k) !== x);
 function finConfig() {
-  return `<div class="card" style="max-width:560px"><h2>Ngưỡng duyệt và quỹ thành viên</h2>
-    <div class="grid g2"><div><label>Ngưỡng X (dùng trong điều kiện bước duyệt)</label><input id="cf_x" type="number" value="${DB.config.X}"></div><div><label>Ngưỡng Y</label><input id="cf_y" type="number" value="${DB.config.Y}"></div>
-    <div><label>Quỹ Chi hội mỗi quý của Thành viên (đ)</label><input id="cf_dues" type="number" step="10000" value="${DB.config.dues}"></div><div><label>Quỹ Chi hội mỗi quý của CTV (đ)</label><input id="cf_dctv" type="number" step="10000" value="${DB.config.duesCTV}"></div>
-    <div><label>Quỹ Hội mỗi quý của Thành viên (đ)</label><input id="cf_dh" type="number" min="0" step="10000" value="${DB.config.duesH || 0}"></div><div><label>Quỹ Hội mỗi quý của CTV (đ)</label><input id="cf_dhc" type="number" min="0" step="10000" value="${DB.config.duesHCTV || 0}"></div></div>
-    <p class="small muted">Mức quỹ mới áp dụng cho đợt đăng ký quý mở sau này. Muốn đổi mức của đợt đã mở thì vào Đăng ký hoạt động quý → "Sửa đợt này".</p>
-    <div class="note small">Không hồi tố: phiếu đã gửi giữ nguyên ngưỡng lúc gửi. Bước nào dùng X, Y thì xem ở trang Quy trình duyệt.</div><div class="row end"><button class="btn pri" onclick="saveConfig()">Lưu</button></div></div>${qrConfigCard()}`;
+  const M = cfgRates(), ed = canDuesCfg(), rounds = DB.qrounds.filter(r => r.quarter >= curQuarter()).sort((a, b) => a.quarter < b.quarter ? -1 : 1);
+  const cell = k => `<td>${ed ? `<input id="cf_${k}" type="number" min="0" step="10000" value="${M[k]}" oninput="duesCfgSum()">` : money(M[k])}</td>`;
+  const dues = `<div class="card"><h2>Quỹ quý</h2><p class="small muted">Đăng ký hoạt động quý tự lấy mức ở đây. Quỹ Hội không thu qua Chi hội thì để 0.</p>
+    <table class="t small pl"><tr><th>Mỗi quý (đ)</th><th>Thành viên</th><th>CTV</th></tr><tr><td>Chỉ Chi hội</td>${cell('TV')}${cell('CTV')}</tr><tr><td>Chỉ Hội</td>${cell('HTV')}${cell('HCTV')}</tr>
+      <tr><td><b>Cả hai</b></td><td><b id="cf_sTV">${money(M.TV + M.HTV)}</b></td><td><b id="cf_sCTV">${money(M.CTV + M.HCTV)}</b></td></tr></table>
+    ${ed ? `${rounds.length ? `<h3>Áp dụng luôn cho quý đã mở</h3>${rounds.map(r => `<label class="chk"><input type="checkbox" class="cf_ap" value="${r.quarter}" ${r.quarter > curQuarter() ? 'checked' : ''}> ${qLabel(r.quarter)}${r.quarter === curQuarter() ? ' (quý này)' : ''} <span class="muted small">· ${qUnpaidRegs(r.quarter).length} người chưa đóng${roundDiff(r) ? ' · đang theo mức khác' : ''}</span></label>`).join('')}
+      <p class="small muted">Quý được tick: người chưa đóng tính lại theo mức mới và nhận thông báo; ai đã đóng hoặc đang chờ xác nhận giữ số tiền cũ. Quý không tick giữ nguyên.</p>` : ''}
+      <div class="row end"><button class="btn pri" onclick="saveDuesCfg()">Lưu mức quỹ</button></div>` : ''}</div>`;
+  const lim = can('fin.config') ? `<div class="card"><h2>Ngưỡng duyệt thu / chi</h2><div class="grid g2"><div><label>Ngưỡng X (đ)</label><input id="cf_x" type="number" value="${DB.config.X}"></div><div><label>Ngưỡng Y (đ)</label><input id="cf_y" type="number" value="${DB.config.Y}"></div></div>
+    <p class="small muted">Dùng trong điều kiện của các bước duyệt, xem ở trang Quy trình duyệt. Phiếu đã gửi giữ nguyên ngưỡng lúc gửi.</p><div class="row end"><button class="btn pri" onclick="saveLimits()">Lưu ngưỡng</button></div></div>` : '';
+  const rk = canSp() ? `<div class="card"><h2>Hạng nhà tài trợ</h2><table class="t small pl">${ranks().map(r => `<tr><td>${esc(r.name)}</td><td class="r">từ ${money(r.min)}</td></tr>`).join('')}</table><div class="row end" style="margin-top:10px"><button class="btn" onclick="rankForm()">Sửa mốc hạng</button></div></div>` : '';
+  return `<p class="small muted">Các mức tiền dùng chung đặt một lần ở đây. Tiền tham gia đặt trong từng sự kiện; khoản thu phát sinh tạo ở <a href="#finance/dues/kt">Khoản thu khác</a>.</p><div class="grid g2" style="align-items:start">${dues}${can('dues.confirm') || can('fin.config') ? qrConfigCard() : ''}${lim}${rk}</div>`;
 }
-function saveConfig() {
-  const X = Number(v('cf_x')), Y = Number(v('cf_y')), dues = Number(v('cf_dues')), duesCTV = Number(v('cf_dctv')), duesH = Number(v('cf_dh')), duesHCTV = Number(v('cf_dhc')); if (!(X > 0 && Y > X)) return toast('Cần 0 < X < Y');
-  if (!(dues > 0 && duesCTV > 0)) return toast('Mức quỹ thành viên phải lớn hơn 0');
-  if (!(duesH >= 0 && duesHCTV >= 0)) return toast('Mức quỹ Hội không được âm');
-  audit('Đổi cấu hình tài chính', `X ${money(DB.config.X)}→${money(X)}, Y ${money(DB.config.Y)}→${money(Y)}, quỹ quý ${money(DB.config.dues)}→${money(dues)}, CTV ${money(DB.config.duesCTV)}→${money(duesCTV)}, quỹ Hội ${money(DB.config.duesH || 0)}→${money(duesH)}, Hội CTV ${money(DB.config.duesHCTV || 0)}→${money(duesHCTV)}`); Object.assign(DB.config, { X, Y, dues, duesCTV, duesH, duesHCTV }); save(); toast('Đã lưu'); render();
+function duesCfgSum() { [['TV', 'HTV'], ['CTV', 'HCTV']].forEach(([a, b]) => { document.getElementById('cf_s' + a).textContent = money((Number(v('cf_' + a)) || 0) + (Number(v('cf_' + b)) || 0)); }); }
+function saveDuesCfg() {
+  if (!canDuesCfg()) return toast('Bạn không có quyền đổi mức quỹ');
+  const old = cfgRates(), M = Object.fromEntries(Object.keys(DUES_KEYS).map(k => [k, Number(v('cf_' + k))]));
+  if (!(M.TV > 0 && M.CTV > 0)) return toast('Mức quỹ Chi hội phải lớn hơn 0');
+  if (!(M.HTV >= 0 && M.HCTV >= 0)) return toast('Mức quỹ Hội không được âm');
+  const ap = [...document.querySelectorAll('.cf_ap:checked')].map(c => c.value);
+  Object.entries(DUES_KEYS).forEach(([k, c]) => { DB.config[c] = M[k]; });
+  const done = [], who1 = {};
+  ap.forEach(q => { const r = roundOf(q); if (!r || !roundDiff(r)) return; Object.assign(r, M); done.push(qLabel(q)); qRepriceRound(q).forEach(g => (who1[g.uid] = who1[g.uid] || []).push(`${qLabel(q)} ${money(g.amount)}`)); });
+  Object.entries(who1).forEach(([uid, L]) => notify([uid], `Mức quỹ quý đã đổi, số tiền của bạn giờ là: ${L.join(', ')}`, 'finance/dues/mine'));
+  const chg = Object.keys(M).some(k => M[k] !== old[k]), n = Object.keys(who1).length;
+  if (!chg && !done.length) return toast('Không có gì thay đổi');
+  audit('Đổi mức quỹ quý', `${ratesText(old)} → ${ratesText(M)}${done.length ? ' · áp dụng cho ' + done.join(', ') : ''}`);
+  save(); render(); toast(`Đã lưu mức quỹ${done.length ? `, áp dụng cho ${done.join(', ')}` : ''}${n ? `, tính lại cho ${n} người` : ''}`);
+}
+function saveLimits() {
+  const X = Number(v('cf_x')), Y = Number(v('cf_y')); if (!(X > 0 && Y > X)) return toast('Cần 0 < X < Y');
+  audit('Đổi ngưỡng duyệt', `X ${money(DB.config.X)}→${money(X)}, Y ${money(DB.config.Y)}→${money(Y)}`); Object.assign(DB.config, { X, Y }); save(); toast('Đã lưu'); render();
 }
 
 // ---------- Quỹ thành viên theo quý + phí tham gia sự kiện ----------

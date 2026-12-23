@@ -147,7 +147,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - **Quy trình duyệt tự thiết kế** (`workflow.js`): mỗi loại giấy tờ (phiếu chi, phiếu thu, đơn hàng, loại đề xuất tự tạo) có một hoặc nhiều quy trình; chọn quy trình đang bật, khớp điều kiện (số tiền từ–đến, ban, luồng mua, có gắn chiến dịch), số ưu tiên nhỏ nhất. Mỗi bước: người duyệt (TB/PB ban của giấy tờ, TB/PB một ban cố định, theo role, theo quyền, người cụ thể), cách duyệt (1 người / tất cả / bỏ phiếu theo %, người phá hòa), chỉ áp dụng khi vượt X/Y/số tiền, khi bị từ chối (kết thúc / trả lại người gửi / về bước trước), cho phép người được ủy quyền, nhắc sau N ngày. Giấy tờ chụp lại quy trình lúc gửi (`doc.wf`), sửa quy trình thành phiên bản mới không ảnh hưởng giấy tờ đang chờ. Có tab "Thử quy trình" để giả lập.
 - **Loại đề xuất tự tạo** (mượn đồ MUON, xin vắng VANG, mua đồng phục DP…): form kéo thả trường (chữ, đoạn, số, tiền, ngày, có/không, chọn một/nhiều) + quy trình riêng. Trang "Đề xuất & xin phép": cần tôi duyệt / của tôi / tất cả.
 - **Tiền chỉ BTT + cả Ban Tài chính xem** (quyền `finance.view`; Ban Tài chính có qua "quyền mặc định theo ban" `DB.banPerms`). Người khác chỉ thấy phiếu mình gửi / phiếu cần mình duyệt, khoản mình phải nộp và công nợ của mình. Mục tiêu gây quỹ và thẻ tài chính chiến dịch cũng ẩn.
-- **Quỹ thành viên 100.000đ/quý** (đổi ở Tài chính → Cấu hình) và **phí tham gia sự kiện** (người tạo sự kiện đặt trong form sự kiện). TNV đóng → bấm "Tôi đã đóng" → người có `dues.confirm` (mặc định Ban Tài chính) bấm "Đã nhận tiền" (ghi thu vào sổ quỹ, nguồn "Thu từ TNV", phí sự kiện tính vào thu của chiến dịch) hoặc "Chưa nhận" kèm lời nhắn. Tab Tổng hợp: lưới thành viên × quý, bảng phí từng sự kiện, nút nhắc người chưa đóng.
+- **Quỹ thành viên 100.000đ/quý** (đổi ở Tài chính → Thiết lập tài chính) và **phí tham gia sự kiện** (người tạo sự kiện đặt trong form sự kiện). TNV đóng → bấm "Tôi đã đóng" → người có `dues.confirm` (mặc định Ban Tài chính) bấm "Đã nhận tiền" (ghi thu vào sổ quỹ, nguồn "Thu từ TNV", phí sự kiện tính vào thu của chiến dịch) hoặc "Chưa nhận" kèm lời nhắn. Tab Tổng hợp: lưới thành viên × quý, bảng phí từng sự kiện, nút nhắc người chưa đóng.
 - **Bật/tắt và khóa module**: nhóm quyền "Truy cập module" (`view.members`, `view.finance`, `view.shop`, `view.campaigns`, `view.requests`, `view.kgbc`, `view.complaints`). Mặc định TNV không mở Nhân sự. Trang Cài đặt có bảng module × role và công tắc tắt hẳn module cho cả chi hội (`DB.modOff`). Mở URL module bị khóa thì hiện "Module đang bị khóa". Menu TNV mặc định: Bảng điều khiển, Thông tin cá nhân, Tài chính (đóng quỹ & phí, phiếu đề xuất của tôi), Kho & bán hàng (đơn của mình), Chiến dịch & sự kiện, Đề xuất & xin phép, Báo cáo công việc, Khiếu nại, Thông báo, Hướng dẫn, Cài đặt (phần cá nhân).
 - **Đơn hàng**: trạng thái giao xem mục *Giao nhận* bên dưới; thanh toán là cột riêng. Chi tiết đơn `#shop/o/<id>`: SĐT, địa chỉ, ghi chú, danh sách đóng gói (combo tách thành từng món), lô lấy hàng, in phiếu. **Đợt nhặt hàng (WAV-…)**: gom đơn đã duyệt đang chờ lấy → danh sách nhặt tổng theo món + phiếu đóng gói từng đơn → "Đã nhặt & đóng xong" chuyển đơn sang Đã lấy. Sản phẩm: sửa, ngừng bán / bán lại, xóa (chỉ khi chưa có đơn, không trong combo, không còn lô). Form đơn có nút bỏ từng dòng sản phẩm.
 - **Giao nhận hàng (bản v7)** — `o.status`: `cho_nhat` Chờ nhặt & đóng gói → `cho_lay` Đã đóng gói, chờ TNV lấy → `cho_xn` Chờ xác nhận bàn giao → `da_nhan` TNV đã nhận hàng → `da_giao` Đã giao cho khách; nhánh `tranh_chap` Chưa thống nhất.
@@ -176,7 +176,8 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
   - **Mở nhiều quý một lần** (v11): chọn trong quý này và 4 quý tiếp theo, hạn riêng từng quý, mức quỹ chung; mỗi người nhận một thông báo. TNV cũng đăng ký nhiều quý một lần.
   - **Kiểu đăng ký** (`qregs.scope`): chỉ Chi hội (`ch`), chỉ Hội (`hoi`), cả hai (`both`). Quỹ Chi hội và quỹ Hội có mức riêng (`TV`, `CTV`, `HTV`, `HCTV`); **cả hai thì đóng tổng hai mức**. Đã báo đóng thì không đổi kiểu được.
   - **Đến quý nào mới tính nợ quý đó** (`qDue`); quý sau được đóng trước. CTV lên Thành viên thì các quý chưa tới, chưa đóng tính lại theo mức mới (`qReprice`).
-  - **Sửa đợt đã mở** ("Sửa đợt này", kể cả đợt đã đóng): hạn, lời nhắn, mức quỹ. Mức quỹ ít khi đổi nên form chỉ hiện một dòng tóm tắt, bấm "Đổi mức quỹ" mới hiện 4 ô. Đổi mức quỹ thì tính lại và báo cho người chưa đóng (`qRepriceRound`, giữ cấp bậc lúc đăng ký); người đã đóng / chờ xác nhận giữ số tiền cũ.
+  - **Thiết lập tài chính** (`#finance/config`, bản v12) là nơi duy nhất đặt mức quỹ quý, mã QR chung, ngưỡng X / Y, mốc hạng tài trợ. Mở quý thì tự lấy mức ở đây. Đổi mức quỹ thì tick quý đã mở cần áp dụng (quý sau tick sẵn, quý này thì không): người chưa đóng tính lại và được báo (`saveDuesCfg`, `qRepriceRound`), ai đã đóng / chờ xác nhận giữ số cũ. Ai đổi được mức quỹ: `canDuesCfg` (`fin.config`, hoặc có cả `quarter.manage` và `dues.confirm`, mặc định Trưởng ban Tài chính).
+  - "Sửa đợt này" ở trang đăng ký quý chỉ đổi hạn và lời nhắn.
   - **Quỹ Hội là tiền thu hộ**: vào túi `hoi:thu`, không cộng vào Quỹ chi hội; nộp lên Hội thì bấm "Đã nộp lên Hội" (ghi chi từ túi này).
   - Chỉ đăng ký ở Hội: không tính là hoạt động ở Chi hội, không được giao KPI.
 - **Tiền bán hàng thuộc chiến dịch của đơn**. Quỹ bán hàng ứng tiền nhập; tiền đơn về tới đâu thì **tự chuyển phần giá vốn tương ứng về Quỹ bán hàng** (`transfers.kind = 'gia_von'`), chiến dịch giữ lãi. Đơn không gắn chiến dịch: tiền vào Quỹ bán hàng.
@@ -210,9 +211,9 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 | Sửa ngày khi sự kiện đã kết thúc | Không tự mở lại; có nút "Mở lại" cho người tạo/Admin | `reopenEvent` |
 | Kết thúc chiến dịch | Kết thúc luôn các sự kiện con chưa kết thúc | `completeCampaign` |
 | `post.publish` | Có trong danh mục quyền nhưng chưa có module đăng bài | — |
-| Mốc hạng tài trợ | Đồng 500k, Bạc 2 triệu, Vàng 5 triệu, Kim cương 10 triệu | nút Cấu hình hạng |
-| Quỹ quý CTV | 50.000đ (số mẫu, chưa chốt) | Tài chính → Cấu hình |
-| Quỹ Hội mỗi quý | Thành viên 50.000đ, CTV 30.000đ (số mẫu, chưa chốt) | Tài chính → Cấu hình |
+| Mốc hạng tài trợ | Đồng 500k, Bạc 2 triệu, Vàng 5 triệu, Kim cương 10 triệu | Tài chính → Thiết lập tài chính |
+| Quỹ quý CTV | 50.000đ (số mẫu, chưa chốt) | Tài chính → Thiết lập tài chính |
+| Quỹ Hội mỗi quý | Thành viên 50.000đ, CTV 30.000đ (số mẫu, chưa chốt) | Tài chính → Thiết lập tài chính |
 | Tiền quỹ Hội | Chi hội thu hộ, để túi riêng | `hoi:thu` trong `quy.js` |
 | Người chỉ đăng ký ở Hội | Không nhận KPI, không tính vào số người hoạt động của Chi hội | `qActive` trong `hoatdong.js` |
 | Ban Thường trực | Dùng làm "ban" cho SA/CHT/CHP | `BANS` trong `data.js` |
@@ -243,6 +244,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – bản v12: gom mức quỹ, mã QR, ngưỡng duyệt, mốc hạng tài trợ vào một tab Thiết lập tài chính; form đăng ký quý bỏ phần nhập mức quỹ.
 - 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký; sửa được mức quỹ, hạn, lời nhắn của đợt đã mở.
 - 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại. Bước "Đã giao cho khách" chỉ người tạo đơn xác nhận.
 - Bản đầu: 9 module theo đặc tả gốc.
