@@ -30,8 +30,11 @@ rồi mở http://127.0.0.1:8765. Tài khoản mẫu bấm chọn ở màn đăn
 | `views_1.js` | Bảng điều khiển, hồ sơ, nhân sự, phân quyền, audit log, nhiệm kỳ, cài đặt (logo) |
 | `views_2.js` | Tài chính (phiếu thu/chi, sổ quỹ, đối soát, báo cáo, quỹ thành viên + tiền tham gia + khoản thu khác), kho & bán hàng (đơn, chi tiết đóng gói, đợt nhặt hàng, sản phẩm, công nợ + chi tiết công nợ từng TNV) |
 | `views_3.js` | Chiến dịch + sự kiện + điểm danh + tiền tham gia + TNV ngoài, trang Quản lý form đăng ký, KGBC, khiếu nại, thông báo, hướng dẫn, tìm kiếm |
-| `quy.js` | **Quỹ & các túi tiền**: túi tiền, chuyển / cấp tiền giữa túi, trang túi tiền + chi tiết túi, tài chính chiến dịch + báo cáo tổng kết (`campFinance`, `finReport`), khoản thu khác, ghi nhận đã thu. Nạp sau `workflow.js` |
-| `workflow.js` | **Bộ máy quy trình duyệt** (engine + trang thiết kế quy trình + loại đề xuất tự tạo + trang Đề xuất & xin phép). Nạp sau cùng |
+| `quy.js` | **Quỹ & các túi tiền**: túi tiền, chuyển / cấp tiền giữa túi, trang túi tiền + chi tiết túi, khoản thu khác, ghi nhận đã thu. Nạp sau `workflow.js` |
+| `workflow.js` | **Bộ máy quy trình duyệt** (engine + trang thiết kế quy trình + loại đề xuất tự tạo + trang Đề xuất & xin phép). Nạp trước `quy.js` |
+| `hoatdong.js` | Cấp bậc CTV / Thành viên, đăng ký hoạt động quý, phiếu nộp công việc / kế hoạch và tổng hợp link, file trong KGBC, nhắc việc khi đăng nhập |
+| `gayquy.js` | Giá vốn trả về quỹ (`syncCogs`), thu / chi / lãi lỗ chiến dịch (`campPL`, `campFinance`, `finReport`), KPI, buổi gây quỹ tập thể, bảng kho, phiếu bù |
+| `taitro.js` | Nhà tài trợ: hồ sơ, khoản tài trợ, đội tìm tài trợ, xếp hạng. Nạp sau cùng |
 | `logo.png` | (tùy chọn) đặt file này vào thư mục là logo tự hiện; hoặc tải ảnh lên ở trang Cài đặt |
 
 Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi trang là `VIEWS[route].render()` trả về HTML. Không thư viện ngoài, không cần mạng.
@@ -165,6 +168,22 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - **Quản lý form đăng ký** (`#regs`): mọi form sự kiện của khóa, số đăng ký / chỉ tiêu, hạn, đăng ký muộn, check-in, phí, trạng thái form; xem câu trả lời, xuất CSV, khóa / mở lại form (`e.regClosed`).
 - **Mã TNV** cho mỗi thành viên (`TNV-001`…, tự cấp khi tạo tài khoản). Mọi chỗ ghi người thực hiện (duyệt, tạo, sửa, xóa, xác nhận, log quy trình, audit log) hiện **"Họ tên (TNV-xxx)"**; audit lưu sẵn tên + mã lúc thao tác (`a.who`) để không mất khi xóa tài khoản.
 
+### 3.11 Bổ sung bản v10
+(Chỗ nào khác các mục trên thì theo mục này.)
+- **TNV không thấy** số người đang hoạt động (chỉ ai mở được module Nhân sự mới thấy) và **không thấy tồn kho**: chỉ có bảng giá; đơn thiếu hàng hiện "Chờ hàng về", không hiện số thiếu.
+- **Cấp bậc** (`u.level`): *Cộng tác viên (CTV)* thấp hơn *Thành viên (TV)* một bậc. CTV đăng ký sự kiện, bán hàng, có KPI, **không giữ chức vụ**, đóng quỹ quý **mức riêng** (`config.duesCTV`). "Xét lên Thành viên" ở trang Nhân sự, có lịch sử. Bộ lọc cấp bậc ở Nhân sự, đăng ký quý, quỹ, ai còn nợ, KPI.
+- **Đăng ký hoạt động quý** (`#quarter`, `DB.qrounds`, `DB.qregs`): Ban Nhân sự / Tài chính / CHP (`quarter.manage`) mở đợt, chốt mức quỹ. **Đăng ký rồi mới phát sinh quỹ quý**; không đăng ký thì không hoạt động quý đó, không đóng quỹ, không nhận KPI, vẫn đăng nhập được.
+- **Tiền bán hàng thuộc chiến dịch của đơn**. Quỹ bán hàng ứng tiền nhập; tiền đơn về tới đâu thì **tự chuyển phần giá vốn tương ứng về Quỹ bán hàng** (`transfers.kind = 'gia_von'`), chiến dịch giữ lãi. Đơn không gắn chiến dịch: tiền vào Quỹ bán hàng.
+- **Lãi / lỗ chiến dịch** hai cột: *Tạm tính* (đơn đã duyệt, cam kết, chờ xác nhận) và *Thực tế* (chỉ tiền đã xác nhận). Tiền quỹ cấp không tính là thu; tiền tham gia của TNV tách riêng.
+- **KPI bán hàng** (`#shop/kpi`, `kpi.manage`): theo đợt của chiến dịch, chỉ giao cho người đã đăng ký quý; tính doanh số đơn **đã duyệt**, có cột tiền đã về; xem theo ban, từng người; chỉnh riêng từng người hoặc chia lại theo kết quả đợt trước.
+- **Buổi gây quỹ tập thể** (sự kiện tích "Gây quỹ tập thể"): lấy người từ danh sách đăng ký, thêm / bỏ / chỉnh riêng, phần còn lại tự chia đều và **trừ vào chỉ tiêu KPI**. Hàng bán tại buổi là một đơn có `sessionId`.
+- **Bảng kho** (`#shop/kho`): đã nhập, khách đặt, chưa giao, đang giao, đã giao, mất hỏng, đang trong kho, còn bán được, cần nhập thêm.
+- **Phiếu bù** (`#shop/bu`, mã `BU-`): mất hàng hoặc thiếu tiền; người làm mất bù tiền (đóng như khoản khác, mã `TB-`), bù hàng, hoặc lấy túi tiền khác bù. Người lập không tự duyệt.
+- **Nhà tài trợ** (`#sponsors`): hiện kim do Ban Tài chính xác nhận mới vào sổ quỹ; hiện vật, dịch vụ quy đổi ra tiền **chỉ để xếp hạng**. Hạng cấu hình được. Đội tìm tài trợ có KGBC riêng; TNV chỉ thấy nhà tài trợ mình hoặc đội mình phụ trách.
+- **Phiếu nộp** trong KGBC (`#kgbc/<id>/tasks`): công việc `CV-`, kế hoạch `KH-`, có hạn nộp, link + file (≤ 500 KB), đạt / yêu cầu sửa; tab tổng hợp link & file lọc theo ngày, người, xuất CSV.
+- **Form đơn hàng**: ô sản phẩm mặc định trống; người đang có KPI được chọn sẵn chiến dịch của đợt đó.
+- **Điện thoại**: thanh điều hướng dưới, bảng thành thẻ (`labelTables`, bảng `.matrix` và `.pl` giữ dạng bảng), form toàn màn hình.
+
 ## 4. Giả định của demo (chưa được chốt, đổi dễ)
 
 | Chỗ chưa rõ | Demo đang làm | Chỗ sửa |
@@ -176,7 +195,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 | Bỏ phiếu | Thông qua khi số đồng ý **lớn hơn hẳn** % đặt ra; hòa thì người phá hòa quyết | `wfTally` |
 | Người gửi tự duyệt | Không bao giờ; SA không tự vào các bước "TB/PB" và "theo quyền" | `resolveApprovers` |
 | Quyền cũ `expense.view_all`, `fin.report` | Gộp vào `finance.view`; TBHC bỏ `shop.profit` | `PERMS`, `ROLE_DEFAULTS` |
-| Ai phải đóng quỹ quý | Thành viên đang hoạt động, không phải SA, vào trước khi hết quý | `duesRequired` trong `views_2.js` |
+| Ai phải đóng quỹ quý | Người đã đăng ký hoạt động quý đó, không phải SA; mức quỹ chốt lúc đăng ký | `duesRequired` trong `views_2.js` |
 | Hủy đăng ký sự kiện đã đóng phí | Chặn, nhắn liên hệ Ban Tài chính để hoàn phí | `evCancel` |
 | Mã khoản đóng quỹ / phí | Chung tiền tố `QUY-` | `CODE.dues` |
 | Mã TNV | `TNV-001` theo thứ tự, không theo năm | `nextMemberCode` trong `core.js` |
@@ -185,6 +204,8 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 | Sửa ngày khi sự kiện đã kết thúc | Không tự mở lại; có nút "Mở lại" cho người tạo/Admin | `reopenEvent` |
 | Kết thúc chiến dịch | Kết thúc luôn các sự kiện con chưa kết thúc | `completeCampaign` |
 | `post.publish` | Có trong danh mục quyền nhưng chưa có module đăng bài | — |
+| Mốc hạng tài trợ | Đồng 500k, Bạc 2 triệu, Vàng 5 triệu, Kim cương 10 triệu | nút Cấu hình hạng |
+| Quỹ quý CTV | 50.000đ (số mẫu, chưa chốt) | Tài chính → Cấu hình |
 | Ban Thường trực | Dùng làm "ban" cho SA/CHT/CHP | `BANS` trong `data.js` |
 
 ## 5. Câu hỏi còn mở (hỏi lại người dùng khi cần)
@@ -195,7 +216,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - Mã cho phiếu thu và khiếu nại.
 
 ## 6. Trạng thái demo so với đặc tả
-**Đã làm đủ §3.1–3.10** (bản dữ liệu `DB_VERSION = 9`, kiểm tra ngày 15/12/2026: 1.062 lượt hiển thị trang × tài khoản không lỗi; chạy thử phiếu chi 3 bước + bỏ phiếu BTT, trả lại/về bước trước ở đề xuất, đơn hàng trả lại → sửa → duyệt → đợt nhặt → đã lấy → đã giao, quỹ quý + phí sự kiện báo/xác nhận/từ chối, khóa module, quyền theo ban, xóa/ngừng bán sản phẩm, khóa form đăng ký, sửa quy trình lên phiên bản 2; mobile 375 px không tràn ngang):
+**Đã làm đủ §3.1–3.10** (bản dữ liệu hiện tại `DB_VERSION = 10`; số liệu sau là của bản v9, bản v10 xem nhật ký, kiểm tra ngày 15/12/2026: 1.062 lượt hiển thị trang × tài khoản không lỗi; chạy thử phiếu chi 3 bước + bỏ phiếu BTT, trả lại/về bước trước ở đề xuất, đơn hàng trả lại → sửa → duyệt → đợt nhặt → đã lấy → đã giao, quỹ quý + phí sự kiện báo/xác nhận/từ chối, khóa module, quyền theo ban, xóa/ngừng bán sản phẩm, khóa form đăng ký, sửa quy trình lên phiên bản 2; mobile 375 px không tràn ngang):
 - Phân quyền linh hoạt: ma trận role sửa được, cấp thêm/loại trừ từng người, TB/PB bật-tắt quyền trong whitelist của ban, lịch sử cấp/thu hồi, ủy quyền.
 - Mã tự sinh ORD/EXP/INC/CMP/EVT/RPT/CPL, QUY (quỹ quý), TG (tiền tham gia), KTK/KT (khoản thu khác), CQ (chuyển quỹ), tiền dạng `100.000đ`, logo tải lên ở trang Cài đặt hoặc file `logo.png`.
 - Thu–chi: nguồn thu, gắn chiến dịch/sự kiện, phạm vi xem theo quyền, báo cáo theo ban và theo chiến dịch (lãi bán hàng, tài trợ, TNV, khác, mục tiêu gây quỹ).
@@ -210,6 +231,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại.
 - Bản đầu: 9 module theo đặc tả gốc.
 - Chiến dịch: giới hạn số lượng, mô tả Markdown, file đính kèm, câu hỏi đăng ký động, xuất CSV.
 - Giao diện: chuyển sang kiểu admin xanh dương/trắng, icon SVG, bỏ emoji.

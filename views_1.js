@@ -22,6 +22,14 @@ VIEWS.dashboard = {
       if (canWave()) { ol(DB.orders.filter(o => o.status === 'tranh_chap' && isHcSide(o)), 'chưa thống nhất khi bàn giao, cần Hậu cần kiểm tra và mở lại');
         const np = DB.orders.filter(o => canPack(o) && waveOf(o)).length; if (np) todo.push(`<li>${np} đơn trong đợt nhặt chưa đóng gói xong. <a href="#shop/waves">Mở đợt nhặt hàng</a></li>`); }
     }
+    if (ME.role !== 'SA') openRounds().filter(r => qState(ME, r.quarter) === 'none').forEach(r => todo.unshift(`<li><b>Đăng ký hoạt động ${qLabel(r.quarter)}</b>, hạn ${fd(r.deadline)}. <a href="#quarter">Đăng ký</a></li>`));
+    if (modOk('kgbc')) myTasks().forEach(t => todo.push(`<li>${TASK_TYPES[t.type]} cần nộp: <a href="#kgbc/${t.spaceId}/t/${t.id}">${esc(t.title)}</a>, hạn ${fdt(t.deadline)}${now > t.deadline ? ' (đã quá hạn)' : ''}</li>`));
+    if (modOk('shop')) {
+      DB.kpis.filter(k => k.uids.includes(ME.id) && k.from <= now && now <= k.to).forEach(k => { const r = kpiRow(k, ME.id); if (!r.ok) todo.push(`<li>KPI <a href="#shop/k/${k.id}">${esc(k.name)}</a> còn thiếu <b>${money(r.need - r.sold)}</b>, hạn ${fd(k.to)}</li>`); });
+      const nb = DB.comps.filter(c => c.status === 'cho_duyet' && canBuOk(c)).length; if (nb) todo.push(`<li><a href="#shop/bu">${nb} phiếu bù</a> chờ bạn duyệt</li>`);
+      const nh = can('inventory.manage') ? DB.comps.filter(c => c.status === 'cho_hang').length : 0; if (nh) todo.push(`<li><a href="#shop/bu">${nh} phiếu bù</a> chờ nhận hàng bù</li>`);
+    }
+    if (modOk('sponsors')) { const ng = DB.gifts.filter(g => g.status === 'cho' && canGiftOk(g)).length; if (ng) todo.push(`<li><a href="#sponsors/gifts">${ng} khoản tài trợ</a> chờ xác nhận đã nhận</li>`); }
     const back = DB.orders.filter(o => o.seller === ME.id && o.approval === 'tra_lai');
     back.forEach(o => todo.push(`<li>Đơn <a href="#shop/orders">${o.code}</a> bị trả lại để sửa</li>`));
     if (can('debt.confirm')) { const n = DB.debts.reduce((s, d) => s + d.payments.filter(p => p.status === 'cho').length, 0); if (n) todo.push(`<li><a href="#shop/debts">${n} lần trả nợ</a> chờ xác nhận</li>`); }
@@ -42,7 +50,8 @@ VIEWS.dashboard = {
     const bal = ledgerBalance();
     if (!modOk('kgbc')) for (let i = todo.length - 1; i >= 0; i--) if (todo[i].includes('#kgbc/')) todo.splice(i, 1);
     const stats = [
-      ['users', 'Thành viên hoạt động', DB.users.filter(u => u.status === 'active').length, `${DB.users.filter(u => u.status !== 'active').length} tạm khóa`],
+      seesHeadcount() ? ['users', 'Hoạt động ' + qLabel(curQuarter()), qMembers(curQuarter()).filter(u => qActive(u)).length, `trên ${colMembers().length} tài khoản · ${colMembers().filter(u => levelOf(u) === 'CTV').length} CTV`]
+        : ['calendar', 'Đăng ký ' + qLabel(curQuarter()), qActive(ME) ? 'Hoạt động' : qState(ME, curQuarter()) === 'nghi' ? 'Không hoạt động' : 'Chưa đăng ký', LEVELS[levelOf(ME)] || ''],
       seesMoney() ? ['wallet', 'Quỹ chi hội', money(fundTotal()), `Tổng tiền đang giữ ${money(bal.cash + bal.bank)}`]
         : ['wallet', 'Khoản bạn cần nộp', money(myDebt + (ME.role === 'SA' ? 0 : myUnpaid().reduce((s, x) => s + x.amount, 0))), `Nợ tiền hàng ${money(myDebt)} · quỹ / phí ${money(ME.role === 'SA' ? 0 : myUnpaid().reduce((s, x) => s + x.amount, 0))}`],
       ['flag', 'Chiến dịch đang mở', DB.campaigns.filter(c => c.status === 'open').length, `${DB.events.filter(e => e.status === 'open' && e.end > now).length} sự kiện sắp/đang diễn ra`],
@@ -67,7 +76,7 @@ VIEWS.profile = {
         <div class="grid g2">
           <div><label>Họ tên ${icon('lock', 13)}</label><input value="${esc(u.name)}" disabled></div>
           <div><label>Ban ${icon('lock', 13)}</label><input value="${esc(u.ban)}" disabled></div>
-          <div><label>Role ${icon('lock', 13)}</label><input value="${ROLES[u.role]}" disabled></div>
+          <div><label>Role ${icon('lock', 13)}</label><input value="${ROLES[u.role]}${levelOf(u) ? ' · ' + LEVELS[levelOf(u)] : ''}" disabled></div>
           <div><label>Trạng thái ${icon('lock', 13)}</label><input value="${STATUS[u.status][0]}" disabled></div>
           <div><label>Số điện thoại</label><input id="pf_phone" value="${esc(u.phone)}"></div>
           <div><label>Ngày sinh</label><input id="pf_dob" type="date" value="${esc(u.dob)}"></div>
@@ -91,7 +100,8 @@ function historyHtml(u) {
   return `<p class="small">Ngày tham gia: <b>${fd(u.joined)}</b> · Đã tham gia <b>${camps.length}</b> chiến dịch, <b>${evs.length}</b> sự kiện (có điểm danh)</p>
     ${evs.length ? `<p class="small muted">${evs.map(e => esc(e.name)).join(' · ')}</p>` : ''}
     <table class="t small"><tr><th>Nhiệm kỳ</th><th>Chức vụ</th><th>Ban</th></tr>${(u.positions || []).map(p => `<tr><td>${esc(p.term)}</td><td>${ROLES[p.role]}</td><td>${esc(p.ban)}</td></tr>`).join('')}</table>
-    ${u.banHistory && u.banHistory.length ? `<h3>Lịch sử chuyển ban</h3>${u.banHistory.map(h => `<div class="small">${fd(h.at)}: ${esc(h.from)} → <b>${esc(h.to)}</b> (bởi ${esc(uname(h.by))})</div>`).join('')}` : ''}`;
+    ${u.banHistory && u.banHistory.length ? `<h3>Lịch sử chuyển ban</h3>${u.banHistory.map(h => `<div class="small">${fd(h.at)}: ${esc(h.from)} → <b>${esc(h.to)}</b> (bởi ${esc(uname(h.by))})</div>`).join('')}` : ''}
+    ${(u.levelHistory || []).length ? `<h3>Lịch sử cấp bậc</h3>${u.levelHistory.map(h => `<div class="small">${fd(h.at)}: ${LEVELS[h.from] || '—'} → <b>${LEVELS[h.to]}</b> (bởi ${esc(uname(h.by))})${h.note ? ' · ' + esc(h.note) : ''}</div>`).join('')}` : ''}`;
 }
 function saveProfile() {
   Object.assign(ME, { phone: v('pf_phone'), dob: v('pf_dob'), hometown: v('pf_home'), avatar: v('pf_ava') });
@@ -104,15 +114,16 @@ function changePass() {
 }
 
 // ---------- Nhân sự ----------
-UI.mem = { ban: '', role: '', status: '', q: '' };
+UI.mem = { ban: '', role: '', status: '', q: '', level: '', act: '' };
 VIEWS.members = {
   render() {
     const f = UI.mem;
-    const list = DB.users.filter(u => (!f.ban || u.ban === f.ban) && (!f.role || u.role === f.role) && (!f.status || u.status === f.status)
+    const list = DB.users.filter(u => (!f.ban || u.ban === f.ban) && (!f.role || u.role === f.role) && (!f.status || u.status === f.status) && (!f.level || levelOf(u) === f.level) && (!f.act || (f.act === 'none' ? u.role !== 'SA' && u.status === 'active' && qState(u, curQuarter()) === 'none' : qState(u, curQuarter()) === f.act))
       && (!f.q || (u.name + u.email + (u.code || '')).toLowerCase().includes(f.q.toLowerCase())));
     const acts = u => {
       const a = [`<button class="btn sm" onclick="memberDetail('${u.id}')">Chi tiết</button>`];
       if (u.id === ME.id || u.role === 'SA' && ME.role !== 'SA') return a.join(' ');
+      if (can('user.edit') && levelOf(u) === 'CTV') a.push(`<button class="btn sm pri" onclick="promote('${u.id}')">Xét lên Thành viên</button>`);
       if (can('user.edit')) a.push(`<button class="btn sm" onclick="memberForm('${u.id}')">Sửa</button>`, `<button class="btn sm" onclick="transferBan('${u.id}')">Chuyển ban</button>`);
       if (can('user.reset')) a.push(`<button class="btn sm" onclick="resetPass('${u.id}')">Cấp MK tạm</button>`);
       if (can('user.suspend')) a.push(`<button class="btn sm" onclick="toggleSuspend('${u.id}')">${u.status === 'active' ? 'Khóa' : 'Mở khóa'}</button>`);
@@ -128,17 +139,18 @@ VIEWS.members = {
       <div class="filters"><input placeholder="Tìm tên, email, mã TNV" value="${esc(f.q)}" onchange="UI.mem.q=this.value;render()">
         <select onchange="UI.mem.ban=this.value;render()"><option value="">Tất cả ban</option>${opts(BANS, f.ban)}</select>
         <select onchange="UI.mem.role=this.value;render()"><option value="">Tất cả role</option>${opts(Object.entries(ROLES), f.role)}</select>
-        <select onchange="UI.mem.status=this.value;render()"><option value="">Mọi trạng thái</option>${opts([['active', 'Đang hoạt động'], ['suspended', 'Tạm khóa']], f.status)}</select></div>
+        <select onchange="UI.mem.status=this.value;render()"><option value="">Mọi trạng thái</option>${opts([['active', 'Đang hoạt động'], ['suspended', 'Tạm khóa']], f.status)}</select>
+        ${levelSelect(f.level, 'UI.mem.level=this.value;render()')}<select onchange="UI.mem.act=this.value;render()"><option value="">Đăng ký ${qLabel(curQuarter())}: tất cả</option>${opts(Object.entries(Q_REG).map(([k, x]) => [k, x[0]]), f.act)}</select></div>
       <div class="tw mobile-cards"><table class="t"><tr><th>Thành viên</th><th>Mã TNV</th><th>Email</th><th>Ban</th><th>Role</th><th>Trạng thái</th><th>Thao tác</th></tr>
-        ${list.map(u => `<tr><td><div class="row">${ava(u)}<span>${esc(u.name)}${u.mustChange ? '<br>' + tag('Chưa đổi MK tạm', 'warn') : ''}</span></div></td><td style="white-space:nowrap"><b>${esc(u.code || '')}</b></td><td class="small">${esc(u.email)}</td><td>${esc(u.ban)}</td><td>${ROLES[u.role]}${ovTag(u)}</td>
-        <td>${tag(...STATUS[u.status])}</td><td><div class="row">${acts(u)}</div></td></tr>`).join('')}</table></div>
-      <div class="cards">${list.map(u => `<div class="mcard"><div class="row">${ava(u)}<div><b>${esc(u.name)}</b> <span class="small">${esc(u.code || '')}</span><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)}</div></div><span style="flex:1"></span>${tag(...STATUS[u.status])}</div>
+        ${list.map(u => `<tr><td><div class="row">${ava(u)}<span>${esc(u.name)}${u.mustChange ? '<br>' + tag('Chưa đổi MK tạm', 'warn') : ''}</span></div></td><td style="white-space:nowrap"><b>${esc(u.code || '')}</b></td><td class="small">${esc(u.email)}</td><td>${esc(u.ban)}</td><td>${ROLES[u.role]}${ovTag(u)}<div style="margin-top:4px">${levelTag(u)}</div></td>
+        <td>${tag(...STATUS[u.status])}${u.role !== 'SA' && u.status === 'active' ? `<div style="margin-top:4px">${qTag(u, curQuarter())}</div>` : ''}</td><td><div class="row">${acts(u)}</div></td></tr>`).join('')}</table></div>
+      <div class="cards">${list.map(u => `<div class="mcard"><div class="row">${ava(u)}<div><b>${esc(u.name)}</b> <span class="small">${esc(u.code || '')}</span><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)}</div>${levelTag(u)}</div><span style="flex:1"></span>${tag(...STATUS[u.status])}</div>
         <div class="small muted" style="margin:6px 0">${esc(u.email)} · ${esc(u.phone)}</div><div class="row">${acts(u)}</div></div>`).join('')}</div>`;
   }
 };
 function roleOptions() { return Object.entries(ROLES).filter(([k]) => k !== 'SA' || ME.role === 'SA'); }
 function memberForm(id) {
-  const u = id ? user(id) : { name: '', email: '', personalEmail: '', ban: BANS[1], role: 'TNV', status: 'active' };
+  const u = id ? user(id) : { name: '', email: '', personalEmail: '', ban: BANS[1], role: 'TNV', status: 'active', level: 'CTV' };
   const temp = genPass();
   modal(id ? 'Sửa thành viên' : 'Tạo tài khoản mới', `
     <div class="grid g2"><div><label>Họ tên</label><input id="mf_name" value="${esc(u.name)}"></div>
@@ -146,25 +158,27 @@ function memberForm(id) {
     <div><label>Email cá nhân (tùy chọn)</label><input id="mf_pe" value="${esc(u.personalEmail || '')}"></div>
     <div><label>Ban chính</label><select id="mf_ban">${opts(BANS, u.ban)}</select></div>
     <div><label>Role hệ thống</label><select id="mf_role">${opts(roleOptions(), u.role)}</select></div>
-    <div><label>Trạng thái</label><select id="mf_status">${opts([['active', 'Đang hoạt động'], ['suspended', 'Tạm khóa']], u.status)}</select></div></div>
+    <div><label>Trạng thái</label><select id="mf_status">${opts([['active', 'Đang hoạt động'], ['suspended', 'Tạm khóa']], u.status)}</select></div>
+    <div><label>Cấp bậc</label><select id="mf_level">${opts(Object.entries(LEVELS), levelOf(u) || 'TV')}</select></div></div>
     ${id ? '<p class="small muted">Quyền được TB/PB cấp trong ban cũ sẽ hết hiệu lực khi chuyển sang ban khác.</p>' : `<div class="note">Mật khẩu tạm: <b>${temp}</b>. Hệ thống bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên. Trong bản demo mật khẩu hiện cho Admin đọc; bản thật có thể gửi qua email.</div>`}`,
     [{ label: id ? 'Lưu' : 'Tạo tài khoản', run() {
       const d = { name: v('mf_name'), email: v('mf_email').toLowerCase(), personalEmail: v('mf_pe').toLowerCase(), ban: v('mf_ban'), role: v('mf_role'), status: v('mf_status') };
       if (!d.name || !(d.email || d.personalEmail)) { toast('Cần họ tên và ít nhất một email'); return false; }
       if (DB.users.some(x => x.id !== id && d.email && x.email === d.email)) { toast('Email đã tồn tại'); return false; }
+      const lv = v('mf_level'); if (lv === 'CTV' && !['TNV', 'SA'].includes(d.role)) { toast('CTV không giữ chức vụ. Xét lên Thành viên trước, hoặc để role Tình nguyện viên'); return false; }
       if (id) {
         if (u.ban !== d.ban) u.banHistory.push({ at: Date.now(), from: u.ban, to: d.ban, by: ME.id });
         if (u.role !== d.role) u.positions.push({ term: DB.term, role: d.role, ban: d.ban });
-        Object.assign(u, d); audit('Sửa thành viên', who(u));
+        if (d.role !== 'SA') { setLevel(u, lv, 'Sửa hồ sơ'); u.level = lv; } Object.assign(u, d); audit('Sửa thành viên', who(u));
       } else {
-        DB.users.push(Object.assign(d, { id: nid('u'), code: nextMemberCode(), pass: temp, mustChange: true, phone: '', hometown: '', avatar: '', dob: '', joined: Date.now(), banHistory: [], positions: [{ term: DB.term, role: d.role, ban: d.ban }] }));
+        DB.users.push(Object.assign(d, { id: nid('u'), code: nextMemberCode(), level: lv, pass: temp, mustChange: true, phone: '', hometown: '', avatar: '', dob: '', joined: Date.now(), banHistory: [], positions: [{ term: DB.term, role: d.role, ban: d.ban }] }));
         audit('Tạo tài khoản', `${d.name} (${d.code || nextMemberCode()}, ${d.email || d.personalEmail})`); toast('Đã tạo tài khoản');
       }
     } }]);
 }
 function memberDetail(id) {
   const u = user(id);
-  modal('Hồ sơ: ' + esc(u.name), `<div class="row" style="margin-bottom:8px">${ava(u)}<div><b>${esc(u.name)}</b><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)} · ${STATUS[u.status][0]}</div></div></div>
+  modal('Hồ sơ: ' + esc(u.name), `<div class="row" style="margin-bottom:8px">${ava(u)}<div><b>${esc(u.name)}</b><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)} · ${STATUS[u.status][0]}</div>${levelTag(u)}</div></div>
     <p class="small">${icon('mail', 14)} ${esc(u.email)} ${u.personalEmail ? '· ' + esc(u.personalEmail) : ''}<br>${icon('phone', 14)} ${esc(u.phone || '—')} · ${icon('home', 14)} ${esc(u.hometown || '—')} · ${icon('calendar', 14)} ${esc(u.dob || '—')}</p>${historyHtml(u)}`);
 }
 function transferBan(id) {

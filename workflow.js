@@ -136,7 +136,7 @@ const WF_HOOKS = {
   expense: { label: x => `Phiếu ${x.code} (${money(x.amount)})`, link: x => 'finance/' + x.id, onState: (x, s, n) => voucherState(x, s, n) },
   income: { label: x => `Phiếu ${x.code} (${money(x.amount)})`, link: x => 'finance/' + x.id, onState: (x, s, n) => voucherState(x, s, n) },
   order: { label: o => `Đơn ${o.code} (${money(orderTotal(o))})`, link: o => 'shop/o/' + o.id, onState: (o, s, n) => orderState(o, s, n),
-    warn: o => orderShort(o).length ? `Đơn đang thiếu ${shortText(orderShort(o))}. Vẫn duyệt được; kho đã được báo cần nhập thêm, đủ hàng mới nhặt hàng được.` : '' },
+    warn: o => orderShort(o).length && seesStock() ? `Đơn đang thiếu ${shortText(orderShort(o))}. Vẫn duyệt được; kho đã được báo cần nhập thêm, đủ hàng mới nhặt hàng được.` : '' },
   request: { label: r => `Đề xuất ${r.code}`, link: r => 'requests/' + r.id, onState: (r, s, n) => requestState(r, s, n) }
 };
 

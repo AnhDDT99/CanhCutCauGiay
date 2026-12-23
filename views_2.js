@@ -169,28 +169,32 @@ function doReconcile() {
 function finConfig() {
   return `<div class="card" style="max-width:560px"><h2>Ngưỡng duyệt và quỹ thành viên</h2>
     <div class="grid g2"><div><label>Ngưỡng X (dùng trong điều kiện bước duyệt)</label><input id="cf_x" type="number" value="${DB.config.X}"></div><div><label>Ngưỡng Y</label><input id="cf_y" type="number" value="${DB.config.Y}"></div>
-    <div><label>Quỹ thành viên mỗi quý (đ)</label><input id="cf_dues" type="number" step="10000" value="${DB.config.dues}"></div></div>
+    <div><label>Quỹ quý của Thành viên (đ)</label><input id="cf_dues" type="number" step="10000" value="${DB.config.dues}"></div><div><label>Quỹ quý của CTV (đ)</label><input id="cf_dctv" type="number" step="10000" value="${DB.config.duesCTV}"></div></div>
+    <p class="small muted">Mức quỹ mới áp dụng cho đợt đăng ký quý mở sau này; đợt đang mở giữ mức đã chốt.</p>
     <div class="note small">Không hồi tố: phiếu đã gửi giữ nguyên ngưỡng lúc gửi. Bước nào dùng X, Y thì xem ở trang Quy trình duyệt.</div><div class="row end"><button class="btn pri" onclick="saveConfig()">Lưu</button></div></div>${qrConfigCard()}`;
 }
 function saveConfig() {
-  const X = Number(v('cf_x')), Y = Number(v('cf_y')), dues = Number(v('cf_dues')); if (!(X > 0 && Y > X)) return toast('Cần 0 < X < Y');
-  if (!(dues > 0)) return toast('Mức quỹ thành viên phải lớn hơn 0');
-  audit('Đổi cấu hình tài chính', `X ${money(DB.config.X)}→${money(X)}, Y ${money(DB.config.Y)}→${money(Y)}, quỹ quý ${money(DB.config.dues)}→${money(dues)}`); Object.assign(DB.config, { X, Y, dues }); save(); toast('Đã lưu'); render();
+  const X = Number(v('cf_x')), Y = Number(v('cf_y')), dues = Number(v('cf_dues')), duesCTV = Number(v('cf_dctv')); if (!(X > 0 && Y > X)) return toast('Cần 0 < X < Y');
+  if (!(dues > 0 && duesCTV > 0)) return toast('Mức quỹ thành viên phải lớn hơn 0');
+  audit('Đổi cấu hình tài chính', `X ${money(DB.config.X)}→${money(X)}, Y ${money(DB.config.Y)}→${money(Y)}, quỹ quý ${money(DB.config.dues)}→${money(dues)}, CTV ${money(DB.config.duesCTV)}→${money(duesCTV)}`); Object.assign(DB.config, { X, Y, dues, duesCTV }); save(); toast('Đã lưu'); render();
 }
 
 // ---------- Quỹ thành viên theo quý + phí tham gia sự kiện ----------
 // TNV đóng tiền rồi bấm "Tôi đã đóng" → Ban Tài chính (quyền dues.confirm) kiểm tra, xác nhận → ghi thu vào sổ quỹ.
 // Bản ghi DB.dues: quỹ quý có quarter; phí sự kiện có eventId (số tiền chốt theo phí lúc báo).
 const DUES_STATUS = { xac_nhan: ['Đã đóng', 'ok'], cho: ['Chờ Ban Tài chính kiểm tra', 'warn'], tu_choi: ['Chưa nhận được', 'bad'], none: ['Chưa đóng', 'bad'] };
-function quarters() {
+// Các quý đã tới của khóa, cộng các quý sau nếu đã mở đợt đăng ký
+function quarters() { const L = calQuarters(), z = L[L.length - 1]; return L.concat(DB.qrounds.map(r => r.quarter).filter(q => q > z).sort()); }
+function calQuarters() {
   const y = Number(DB.term) || new Date().getFullYear(), now = new Date();
   const last = y < now.getFullYear() ? 4 : Math.floor(now.getMonth() / 3) + 1;
   return Array.from({ length: last }, (_, i) => `${y}-Q${i + 1}`);
 }
 const qLabel = q => `Quý ${q.split('-Q')[1]}/${q.split('-')[0]}`;
 const qEnd = q => { const [y, n] = q.split('-Q').map(Number); return new Date(y, n * 3, 1).getTime() - 1; };
-const curQuarter = () => quarters().slice(-1)[0];
-const duesRequired = (u, q) => u.status === 'active' && u.role !== 'SA' && u.joined <= qEnd(q);
+const curQuarter = () => calQuarters().slice(-1)[0];
+// Chỉ người đã đăng ký hoạt động quý đó mới phải đóng quỹ (xem hoatdong.js)
+const duesRequired = (u, q) => u.status === 'active' && u.role !== 'SA' && qState(u, q) === 'dk';
 const latest = list => list.sort((a, b) => b.at - a.at)[0];
 const duesOf = (uid, q) => latest(DB.dues.filter(d => d.uid === uid && d.quarter === q));
 const duesState = (uid, q) => { const d = duesOf(uid, q); return d ? d.status : 'none'; };
@@ -198,20 +202,21 @@ const feeOf = (uid, eid) => latest(DB.dues.filter(d => d.uid === uid && d.eventI
 const feeState = (uid, eid) => { const d = feeOf(uid, eid); return d ? d.status : 'none'; };
 const paidEvents = () => DB.events.filter(e => e.fee > 0 && termVisible(e));
 const duesCollected = () => DB.dues.filter(d => d.status === 'xac_nhan' && (d.quarter || '').startsWith(DB.term)).reduce((s, d) => s + d.amount, 0);
-const payLabel = d => d.eventId ? 'Tiền tham gia: ' + evName(d.eventId) : d.colId ? 'Khoản thu: ' + colName(d.colId) : 'Quỹ ' + qLabel(d.quarter);
+const payLabel = d => d.eventId ? 'Tiền tham gia: ' + evName(d.eventId) : d.colId ? 'Khoản thu: ' + colName(d.colId) : d.compId ? 'Tiền bù theo phiếu ' + (compOf(d.compId) || {}).code : 'Quỹ ' + qLabel(d.quarter);
 const unpaid = s => ['none', 'tu_choi'].includes(s);
 // Các khoản một người còn phải đóng (chưa báo hoặc bị báo chưa nhận)
 function myUnpaid(u = ME) {
-  const q = quarters().filter(q => duesRequired(u, q) && unpaid(duesState(u.id, q))).map(q => ({ kind: 'quy', key: q, label: 'Quỹ ' + qLabel(q), amount: DB.config.dues }));
+  const q = quarters().filter(q => duesRequired(u, q) && unpaid(duesState(u.id, q))).map(q => ({ kind: 'quy', key: q, label: 'Quỹ ' + qLabel(q), amount: duesAmt(u, q) }));
   const f = paidEvents().filter(e => e.regs.some(r => r.uid === u.id) && unpaid(feeState(u.id, e.id))).map(e => ({ kind: 'phi', key: e.id, label: 'Tiền tham gia: ' + e.name, amount: e.fee }));
   const k = openCols().filter(c => colTargets(c).some(x => x.id === u.id) && unpaid(colState(u.id, c.id))).map(c => ({ kind: 'kt', key: c.id, label: 'Khoản thu: ' + c.name, amount: c.amount }));
-  return q.concat(f, k);
+  const b = DB.comps.filter(c => c.uid === u.id && c.status === 'cho_bu' && unpaid((buDue(c.id) || { status: 'none' }).status)).map(c => ({ kind: 'bu', key: c.id, label: 'Tiền bù theo phiếu ' + c.code, amount: c.pay }));
+  return q.concat(f, k, b);
 }
 VIEWS.dues = { render() { setTimeout(() => location.replace('#finance/dues' + (PARAM ? '/' + PARAM : ''))); return ''; } };
 function duesPage(sub) {
   const tabs = [['mine', 'Của tôi'], can('dues.confirm') && ['confirm', `Chờ xác nhận (${DB.dues.filter(d => d.status === 'cho').length})`], seesMoney() && ['overview', 'Tổng hợp cả chi hội'], (can('dues.confirm') || seesMoney()) && ['kt', 'Khoản thu khác']].filter(Boolean);
   const tab = tabs.some(t => t[0] === sub) ? sub : (can('dues.confirm') && DB.dues.some(d => d.status === 'cho') ? 'confirm' : 'mine');
-  return `<p class="small muted">Ba loại tách riêng: <b>quỹ thành viên</b> ${money(DB.config.dues)} mỗi quý (vào Quỹ chi hội); <b>tiền tham gia chương trình</b> do người tạo sự kiện đặt (chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV); <b>khoản thu khác</b> do Ban Tài chính tạo. Đóng xong bấm "Tôi đã đóng", Ban Tài chính kiểm tra rồi xác nhận.</p>
+  return `<p class="small muted">Ba loại tách riêng: <b>quỹ quý</b> (Thành viên ${money(DB.config.dues)}, CTV ${money(DB.config.duesCTV)}; chỉ khi <a href="#quarter">đăng ký hoạt động quý</a>); <b>tiền tham gia chương trình</b> do người tạo sự kiện đặt (chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV); <b>khoản thu khác</b> do Ban Tài chính tạo. Đóng xong bấm "Tôi đã đóng", Ban Tài chính kiểm tra rồi xác nhận.</p>
     <div class="row" style="margin-bottom:12px">${tabs.map(t => `<a class="btn sm ${tab === t[0] ? 'pri' : ''}" href="#finance/dues/${t[0]}">${t[1]}</a>`).join('')}</div>${{ mine: duesMine, confirm: duesConfirm, overview: duesOverview, kt: duesKt }[tab]()}`;
 }
 function duesMine() {
@@ -224,20 +229,22 @@ function duesMine() {
       ${unpaid(s) ? `<div class="row" style="margin-top:10px;gap:10px"><button class="btn pri sm" onclick="${btn}">Tôi đã đóng</button>${qrInfo(kind, key) ? `<a class="small" onclick="qrShow('${kind}','${key}')">Mã QR chuyển khoản</a>` : ''}</div>` : ''}</div>`; };
   const qs = quarters().filter(q => duesRequired(ME, q)).reverse();
   const evs = paidEvents().filter(e => e.regs.some(r => r.uid === ME.id));
-  const left = myUnpaid();
+  const left = myUnpaid(), bus = DB.comps.filter(c => c.uid === ME.id && c.payer === 'nguoi_tien' && ['cho_bu', 'xong'].includes(c.status));
   return `${left.length ? `<div class="note warn">Bạn còn <b>${left.length}</b> khoản chưa đóng, tổng <b>${money(left.reduce((s, x) => s + x.amount, 0))}</b>.</div>` : '<div class="note">Bạn đã đóng đủ các khoản.</div>'}
-    <h2>Quỹ thành viên theo quý</h2><div class="grid g4">${qs.map(q => card(qLabel(q), DB.config.dues, duesOf(ME.id, q), 'quy', q)).join('') || '<p class="muted">Chưa có quý nào cần đóng.</p>'}</div>
+    <h2>Quỹ thành viên theo quý</h2><div class="grid g4">${qs.map(q => card(qLabel(q), duesAmt(ME, q), duesOf(ME.id, q), 'quy', q)).join('') || '<p class="muted">Bạn chưa đăng ký hoạt động quý nào nên chưa phải đóng. <a href="#quarter">Đăng ký hoạt động quý</a></p>'}</div>
     <h2 style="margin-top:18px">Tiền tham gia chương trình đã đăng ký</h2><div class="grid g4">${evs.map(e => card(`<a href="#events/${e.id}">${esc(e.name)}</a>`, e.fee, feeOf(ME.id, e.id), 'phi', e.id)).join('') || '<p class="muted small">Bạn chưa đăng ký sự kiện nào thu tiền tham gia.</p>'}</div>
-    <h2 style="margin-top:18px">Khoản thu khác</h2><div class="grid g4">${cols.map(c => card(`${esc(c.name)}<div class="small muted" style="font-weight:400">hạn ${fd(c.deadline)}</div>`, c.amount, colOf(ME.id, c.id), 'kt', c.id)).join('') || '<p class="muted small">Không có khoản thu nào.</p>'}</div>`;
+    <h2 style="margin-top:18px">Khoản thu khác</h2><div class="grid g4">${cols.map(c => card(`${esc(c.name)}<div class="small muted" style="font-weight:400">hạn ${fd(c.deadline)}</div>`, c.amount, colOf(ME.id, c.id), 'kt', c.id)).join('') || '<p class="muted small">Không có khoản thu nào.</p>'}</div>
+    ${bus.length ? `<h2 style="margin-top:18px">Tiền bù</h2><div class="grid g4">${bus.map(c => card(`${c.code}<div class="small muted" style="font-weight:400">${esc(c.reason)}</div>`, c.pay, buDue(c.id), 'bu', c.id)).join('')}</div>` : ''}`;
 }
 function payReport(kind, key) {
   const e = kind === 'phi' ? DB.events.find(x => x.id === key) : null, c = kind === 'kt' ? DB.collections.find(x => x.id === key) : null;
-  const amount = e ? e.fee : c ? c.amount : DB.config.dues, label = e ? 'tiền tham gia "' + e.name + '"' : c ? 'khoản thu "' + c.name + '"' : 'quỹ ' + qLabel(key);
+  const bu = kind === 'bu' ? compOf(key) : null;
+  const amount = e ? e.fee : c ? c.amount : bu ? bu.pay : duesAmt(ME, key), label = e ? 'tiền tham gia "' + e.name + '"' : c ? 'khoản thu "' + c.name + '"' : bu ? 'tiền bù theo phiếu ' + bu.code : 'quỹ ' + qLabel(key);
   modal('Báo đã đóng ' + esc(label), `${qrBlock(qrInfo(kind, key), payContent(kind, key))}<p class="small">Số tiền: <b>${money(amount)}</b>. Sau khi bạn gửi, Ban Tài chính kiểm tra tiền đã về rồi xác nhận.</p>
     <div class="grid g2"><div><label>Hình thức</label><select id="du_m">${opts([['chuyen_khoan', 'Chuyển khoản'], ['tien_mat', 'Tiền mặt']])}</select></div><div><label>Link ảnh chuyển khoản (nếu có)</label><input id="du_p" placeholder="https://..."></div></div>
     <label>Ghi chú</label><input id="du_n" placeholder="VD: nộp tiền mặt cho chị Châu">`,
     [{ label: 'Gửi Ban Tài chính kiểm tra', run() {
-      const d = { id: nid('du'), code: genCode(e ? CODE.fee : c ? CODE.colPay : CODE.dues, DB.dues), uid: ME.id, kind, quarter: kind === 'quy' ? key : '', eventId: e ? e.id : '', colId: c ? c.id : '', amount, method: v('du_m'), proof: v('du_p'), note: v('du_n'), status: 'cho', at: Date.now() };
+      const d = { id: nid('du'), code: genCode(e ? CODE.fee : c ? CODE.colPay : bu ? CODE.buPay : CODE.dues, DB.dues), uid: ME.id, kind, quarter: kind === 'quy' ? key : '', eventId: e ? e.id : '', colId: c ? c.id : '', compId: bu ? bu.id : '', amount, method: v('du_m'), proof: v('du_p'), note: v('du_n'), status: 'cho', at: Date.now() };
       DB.dues.push(d); audit('Báo đóng tiền', `${d.code} ${payLabel(d)}`);
       notify(DB.users.filter(u => u.status === 'active' && can('dues.confirm', u)).map(u => u.id), `${who(ME)} báo đã đóng ${label}, cần kiểm tra`, 'finance/dues/confirm');
       toast('Đã gửi, chờ Ban Tài chính xác nhận');
@@ -261,16 +268,16 @@ function duesDecide(id, ok) {
   if (ok) { done(); save(); render(); return; }
   modal('Chưa nhận được tiền', '<label>Nhắn cho thành viên</label><input id="dd_n" value="Chưa thấy tiền về, bạn kiểm tra lại giúp">', [{ label: 'Gửi', run() { if (!v('dd_n')) { toast('Nhập lời nhắn'); return false; } done(v('dd_n')); } }]);
 }
-UI.dues = { ban: '' };
+UI.dues = { ban: '', level: '' };
 function duesOverview() {
-  const qs = quarters(), us = DB.users.filter(u => u.status === 'active' && u.role !== 'SA' && (!UI.dues.ban || u.ban === UI.dues.ban));
+  const qs = quarters(), us = DB.users.filter(u => u.status === 'active' && u.role !== 'SA' && (!UI.dues.ban || u.ban === UI.dues.ban) && (!UI.dues.level || levelOf(u) === UI.dues.level));
   const sum = q => { const need = us.filter(u => duesRequired(u, q)); return [need.filter(u => duesState(u.id, q) === 'xac_nhan').length, need.length]; };
   const cq = curQuarter(), left = us.filter(u => duesRequired(u, cq) && unpaid(duesState(u.id, cq)));
   const evs = paidEvents();
-  return `<div class="filters"><select onchange="UI.dues.ban=this.value;render()"><option value="">Mọi ban</option>${opts(BANS, UI.dues.ban)}</select>
+  return `<div class="filters"><select onchange="UI.dues.ban=this.value;render()"><option value="">Mọi ban</option>${opts(BANS, UI.dues.ban)}</select>${levelSelect(UI.dues.level, 'UI.dues.level=this.value;render()')}
       <span class="small">Quỹ thành viên đã thu cả khóa: <b>${money(duesCollected())}</b></span><span style="flex:1"></span>${left.length && can('dues.confirm') ? `<button class="btn sm" onclick="duesRemind()">Nhắc ${left.length} người chưa đóng ${qLabel(cq)}</button>` : ''}</div>
     <div class="tw"><table class="t"><tr><th>Thành viên</th>${qs.map(q => { const [a, b] = sum(q); return `<th class="c">${qLabel(q)}<div style="font-weight:400;text-transform:none">${a}/${b} đã đóng</div></th>`; }).join('')}</tr>
-    ${us.map(u => `<tr><td><a href="#shop/debt/${u.id}">${esc(who(u))}</a><div class="small muted">${u.role} · ${esc(u.ban)}</div></td>${qs.map(q => `<td class="c">${duesRequired(u, q) ? tag(...DUES_STATUS[duesState(u.id, q)]) : '<span class="muted small">chưa vào</span>'}</td>`).join('')}</tr>`).join('')}</table></div>
+    ${us.map(u => `<tr><td><a href="#shop/debt/${u.id}">${esc(who(u))}</a><div class="small muted">${esc(u.ban)} · ${levelOf(u) === 'CTV' ? 'CTV' : 'Thành viên'}</div></td>${qs.map(q => `<td class="c">${duesRequired(u, q) ? `${tag(...DUES_STATUS[duesState(u.id, q)])}<div class="small muted">${money(duesAmt(u, q))}</div>` : `<span class="muted small">${u.joined > qEnd(q) ? 'chưa vào' : qState(u, q) === 'none' && (roundOf(q) || {}).status === 'open' ? 'chưa đăng ký' : 'không hoạt động'}</span>`}</td>`).join('')}</tr>`).join('')}</table></div>
     <h2 style="margin-top:18px">Tiền tham gia chương trình <span class="small muted">(tách riêng, không phải quỹ)</span></h2>
     <div class="tw"><table class="t"><tr><th>Sự kiện</th><th>Mức / người</th><th>Đăng ký</th><th>Đã đóng</th><th>Chờ kiểm tra</th><th>Chưa đóng</th><th>Đã thu</th></tr>
     ${evs.map(e => { const st = e.regs.map(r => feeState(r.uid, e.id)); return `<tr><td><a href="#events/${e.id}">${esc(e.name)}</a><div class="small muted">${esc(campName(e.campaignId))}</div></td><td>${money(e.fee)}</td><td>${e.regs.length}${e.regs.some(r => isGuest(r.uid)) ? `<div class="small muted">${e.regs.filter(r => isGuest(r.uid)).length} TNV ngoài</div>` : ''}</td>
@@ -279,7 +286,7 @@ function duesOverview() {
 }
 function duesRemind() {
   const cq = curQuarter(), ids = DB.users.filter(u => duesRequired(u, cq) && unpaid(duesState(u.id, cq))).map(u => u.id);
-  notify(ids, `Nhắc đóng quỹ thành viên ${qLabel(cq)}: ${money(DB.config.dues)}`, 'finance/dues'); audit('Nhắc đóng quỹ', `${ids.length} người, ${qLabel(cq)}`); save(); toast(`Đã nhắc ${ids.length} người`);
+  ids.forEach(id => notify([id], `Nhắc đóng quỹ ${qLabel(cq)}: ${money(duesAmt(user(id), cq))}`, 'finance/dues')); audit('Nhắc đóng quỹ', `${ids.length} người, ${qLabel(cq)}`); save(); toast(`Đã nhắc ${ids.length} người`);
 }
 
 // ---------- Kho & bán hàng ----------
@@ -347,9 +354,11 @@ VIEWS.shop = {
     if (PARAM.startsWith('o/')) { const o = DB.orders.find(x => x.id === PARAM.slice(2)); return o && orderVisible(o) ? orderDetail(o) : '<p>Không xem được đơn hàng này.</p>'; }
     if (PARAM.startsWith('debt/')) { const uid = PARAM.slice(5); return uid === ME.id || can('debt.confirm') || seesMoney() ? debtDetail(uid) : '<p>Bạn chỉ xem được công nợ của chính mình.</p>'; }
     if (PARAM.startsWith('w/')) { const w = DB.waves.find(x => x.id === PARAM.slice(2)); return w && canWave() ? waveDetail(w) : '<p>Không xem được đợt nhặt hàng này.</p>'; }
-    const tabs = [canShopDash() && ['dash', 'Tổng quan'], ['orders', 'Đơn hàng'], canWave() && ['waves', 'Đợt nhặt hàng'], ['products', 'Sản phẩm & tồn kho'], can('inventory.manage') && ['lots', 'Lô hàng (nhập kho)'], ['debts', can('debt.confirm') ? 'Công nợ TNV' : 'Công nợ của tôi'], can('shop.profit') && ['profit', 'Báo cáo lãi']].filter(Boolean);
+    if (PARAM.startsWith('k/')) { const k = kpiOf(PARAM.slice(2)); return k && kpiVisible(k) ? kpiDetail(k) : '<p>Không xem được đợt KPI này.</p>'; }
+    if (PARAM.startsWith('s/')) { const s = sesOf(PARAM.slice(2)); return s && sesVisible(s) ? sessionDetail(s) : '<p>Không xem được buổi gây quỹ này.</p>'; }
+    const tabs = [canShopDash() && ['dash', 'Tổng quan'], ['orders', 'Đơn hàng'], ['kpi', 'KPI & gây quỹ tập thể'], canWave() && ['waves', 'Đợt nhặt hàng'], seesStock() && ['kho', 'Bảng kho'], ['products', seesStock() ? 'Sản phẩm & tồn kho' : 'Bảng giá sản phẩm'], can('inventory.manage') && ['lots', 'Lô hàng (nhập kho)'], ['debts', can('debt.confirm') ? 'Công nợ TNV' : 'Công nợ của tôi'], (canBuNew() || DB.comps.some(buVisible)) && ['bu', 'Phiếu bù'], can('shop.profit') && ['profit', 'Báo cáo lãi']].filter(Boolean);
     const tab = tabs.some(t => t[0] === PARAM) ? PARAM : (canShopDash() ? 'dash' : 'orders');
-    const body = { dash: shopDash, orders: shopOrders, waves: shopWaves, products: shopProducts, lots: shopLots, debts: shopDebts, profit: shopProfit }[tab]();
+    const body = { dash: shopDash, kpi: shopKpi, kho: shopKho, bu: shopBu, orders: shopOrders, waves: shopWaves, products: shopProducts, lots: shopLots, debts: shopDebts, profit: shopProfit }[tab]();
     return `<div class="row between"><div><h1>Kho & bán hàng</h1><p class="sub">Mọi TNV tạo được đơn; Ban Hậu cần duyệt, gom đơn thành đợt nhặt hàng để đóng gói. Đơn chưa thu tiền tự động ghi nợ cho người bán.</p></div><button class="btn pri" onclick="orderForm()">${icon('plus', 15)} Tạo đơn hàng</button></div>
       <div class="tabs">${tabs.map(t => `<a href="#shop/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>${body}`;
   }
@@ -357,6 +366,7 @@ VIEWS.shop = {
 // ----- Sản phẩm: thêm, sửa, ngừng bán, xóa -----
 function shopProducts() {
   const inv = can('inventory.manage');
+  if (!seesStock()) return `<div class="tw"><table class="t"><tr><th>Sản phẩm</th><th>Giá bán</th><th>Gồm</th></tr>${DB.products.filter(p => p.active !== false).map(p => `<tr><td><b>${esc(p.name)}</b>${p.type === 'combo' ? ' ' + tag('Combo', 'pri') : ''}</td><td>${money(p.price)}</td><td class="small">${p.type === 'combo' ? p.items.map(i => `${i.qty} × ${esc(pname(i.pid))}`).join(', ') : '—'}</td></tr>`).join('')}</table></div>`;
   return `${inv ? `<div class="row end" style="margin-bottom:8px"><button class="btn" onclick="productForm('le')">${icon('plus', 15)} Sản phẩm lẻ</button><button class="btn" onclick="productForm('combo')">${icon('plus', 15)} Combo</button></div>` : ''}
     ${shortBanner()}
     <div class="tw"><table class="t"><tr><th>Sản phẩm</th><th>Loại</th><th>Giá bán</th><th>Thành phần</th><th title="Tổng số đã nhập qua các lô">Đã nhập</th><th title="Đã giữ / xuất cho đơn hàng (không tính đơn bị từ chối)">Đã xuất cho đơn</th><th>Tồn kho</th><th>Đơn đang thiếu</th>${inv ? '<th></th>' : ''}</tr>
@@ -364,7 +374,7 @@ function shopProducts() {
       const nhap = le ? DB.lots.filter(l => l.pid === p.id).reduce((a, l) => a + l.qty, 0) : null, xuat = le ? DB.orders.flatMap(o => o.items.flatMap(i => i.alloc || [])).filter(a => (DB.lots.find(l => l.id === a.lot) || {}).pid === p.id).reduce((x, a) => x + a.qty, 0) : null;
       return `<tr><td><b>${esc(p.name)}</b>${p.active === false ? ' ' + tag('Ngừng bán') : ''}</td><td>${p.type === 'combo' ? tag('Combo', 'pri') : 'Lẻ'}</td><td>${money(p.price)}${p.type === 'combo' ? `<div class="small muted">${p.priceMode === 'auto' ? `Tự tính từ giá lẻ, giảm ${p.discount}%` : 'Nhập tay'}</div>` : ''}</td>
       <td class="small">${p.type === 'combo' ? p.items.map(i => `${i.qty} × ${esc(pname(i.pid))}`).join(', ') : '—'}</td><td>${le ? nhap : '—'}</td><td>${le ? xuat : '—'}</td>
-      <td><b>${s}</b>${le && nhap - xuat !== s ? ' ' + tag('Lệch sổ', 'bad') : ''}${le && s <= p.warn ? ' ' + tag(s ? 'Sắp hết' : 'Hết hàng', 'bad') : ''}</td>
+      <td><b>${s}</b>${le && nhap - xuat - DB.lots.filter(l => l.pid === p.id).reduce((a, l) => a + lotLost(l.id), 0) !== s ? ' ' + tag('Lệch sổ', 'bad') : ''}${le && s <= p.warn ? ' ' + tag(s ? 'Sắp hết' : 'Hết hàng', 'bad') : ''}</td>
       <td>${sh.qty ? `${tag('Thiếu ' + sh.qty, 'bad')}<div class="small muted">${sh.orders.map(o => `<a href="#shop/o/${o.id}">${o.code}</a>`).join(', ')}</div>` : '—'}</td>
       ${inv ? `<td><div class="row"><button class="btn sm" onclick="productForm('${p.type}','${p.id}')">${icon('edit', 14)} Sửa</button><button class="btn sm" onclick="toggleProduct('${p.id}')">${p.active === false ? 'Bán lại' : 'Ngừng bán'}</button><button class="btn sm bad" onclick="deleteProduct('${p.id}')" title="Xóa">${icon('trash', 14)}</button></div></td>` : ''}</tr>`; }).join('')}</table></div>`;
 }
@@ -458,12 +468,12 @@ function shopOrders() {
   return `<p class="small muted">${all ? 'Bạn xem được mọi đơn hàng.' : 'Bạn chỉ xem được đơn hàng do mình tạo.'} Bấm mã đơn để xem chi tiết và danh sách đóng gói.</p>
     <div class="filters"><select onchange="UI.ord.approval=this.value;render()"><option value="">Mọi trạng thái duyệt</option>${opts(Object.entries(O_APPROVAL).map(([k, s]) => [k, s[0]]), f.approval)}</select>
     <select onchange="UI.ord.status=this.value;render()"><option value="">Mọi trạng thái giao</option>${opts(Object.entries(O_STATUS).map(([k, s]) => [k, s[0]]), f.status)}</select>
-    <label class="chk"><input type="checkbox" ${f.short ? 'checked' : ''} onchange="UI.ord.short=this.checked;render()"> Chỉ đơn đang thiếu hàng</label>
+    ${seesStock() ? `<label class="chk"><input type="checkbox" ${f.short ? 'checked' : ''} onchange="UI.ord.short=this.checked;render()"> Chỉ đơn đang thiếu hàng</label>` : ''}
     ${all ? `<label class="chk"><input type="checkbox" ${f.mine ? 'checked' : ''} onchange="UI.ord.mine=this.checked;render()"> Chỉ đơn của tôi</label>` : ''}</div>
     <div class="tw"><table class="t"><tr><th>Mã</th><th>Người bán</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng</th><th>Thanh toán</th><th>Duyệt</th><th>Giao hàng</th><th style="min-width:180px">Thao tác</th></tr>
-    ${list.map(o => `<tr><td style="white-space:nowrap"><a href="#shop/o/${o.id}"><b>${o.code}</b></a><div class="small muted">${fd(o.at)}</div>${o.campaignId ? `<div class="small muted">${icon('flag', 12)} ${esc(campName(o.campaignId))}</div>` : ''}</td><td>${esc(uname(o.seller))}</td><td>${esc(o.customer)}<div class="small muted">${esc(o.address)}</div></td>
+    ${list.map(o => `<tr><td style="white-space:nowrap"><a href="#shop/o/${o.id}"><b>${o.code}</b></a><div class="small muted">${fd(o.at)}</div>${o.campaignId ? `<div class="small muted">${icon('flag', 12)} ${esc(campName(o.campaignId))}</div>` : ''}</td><td>${o.sessionId ? `<a href="#shop/s/${o.sessionId}">Gây quỹ tập thể</a>` : esc(uname(o.seller))}</td><td>${esc(o.customer)}<div class="small muted">${esc(o.address)}</div></td>
       <td class="small">${o.items.map(i => `${i.qty} × ${esc(pname(i.pid))}`).join('<br>')}</td><td><b>${money(orderTotal(o))}</b></td><td>${payTag(o)}</td>
-      <td>${oApprovalTag(o)}${orderShort(o).length ? `<div>${tag('Thiếu hàng', 'bad')}</div><div class="small" style="color:var(--bad)">${esc(shortText(orderShort(o)))}</div>` : ''}${o.approval === 'tra_lai' && o.returnNote ? `<div class="small" style="color:var(--bad)">${esc(o.returnNote)}</div>` : ''}${o.editRequest ? `<div class="small" style="color:var(--warn)">Người bán nhờ sửa: ${esc(o.editRequest.note)}</div>` : ''}</td>
+      <td>${oApprovalTag(o)}${orderShort(o).length ? (seesStock() ? `<div>${tag('Thiếu hàng', 'bad')}</div><div class="small" style="color:var(--bad)">${esc(shortText(orderShort(o)))}</div>` : `<div>${tag('Chờ hàng về', 'warn')}</div>`) : ''}${o.approval === 'tra_lai' && o.returnNote ? `<div class="small" style="color:var(--bad)">${esc(o.returnNote)}</div>` : ''}${o.editRequest ? `<div class="small" style="color:var(--warn)">Người bán nhờ sửa: ${esc(o.editRequest.note)}</div>` : ''}</td>
       <td style="min-width:170px">${delivCell(o)}</td><td><div class="row">${orderActions(o)}</div></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Không có đơn hàng</td></tr>'}</table></div>`;
 }
 // Chi tiết đơn: thông tin giao hàng, sản phẩm, danh sách đóng gói (combo tách thành từng món), lô lấy hàng, duyệt
@@ -472,15 +482,15 @@ function orderDetail(o) {
   o.items.forEach(i => (i.alloc || []).forEach(a => lots[a.lot] = (lots[a.lot] || 0) + a.qty));
   return `<a href="#shop/orders">← Danh sách đơn hàng</a><div class="row between" style="margin-top:8px"><h1>${o.code}</h1><div class="row">${oApprovalTag(o)} ${oStatusTag(o)} ${payTag(o)}</div></div>
     ${wfFlowHtml(o)}
-    ${orderShort(o).length ? `<div class="note warn">Đơn đặt khi hết hàng, <b>đang thiếu ${esc(shortText(orderShort(o)))}</b>. Hậu cần vẫn duyệt được đơn; kho đã được báo cần nhập thêm. Nhập lô mới thì hệ thống tự bù cho đơn đặt trước; đủ hàng mới vào đợt nhặt hàng. Giá vốn phần thiếu tính theo giá nhập của lô bù.</div>` : ''}
+    ${orderShort(o).length && !seesStock() ? '<div class="note warn">Đơn đang chờ hàng về. Đủ hàng, Hậu cần sẽ đóng gói và báo bạn đến lấy.</div>' : orderShort(o).length ? `<div class="note warn">Đơn đặt khi hết hàng, <b>đang thiếu ${esc(shortText(orderShort(o)))}</b>. Hậu cần vẫn duyệt được đơn; kho đã được báo cần nhập thêm. Nhập lô mới thì hệ thống tự bù cho đơn đặt trước; đủ hàng mới vào đợt nhặt hàng. Giá vốn phần thiếu tính theo giá nhập của lô bù.</div>` : ''}
     <div class="grid g2"><div class="card"><h2>Giao hàng</h2><table class="t small"><tr><td>Khách hàng</td><td><b>${esc(o.customer)}</b></td></tr><tr><td>Số điện thoại</td><td>${esc(o.phone || '—')}</td></tr><tr><td>Địa chỉ</td><td>${esc(o.address || '—')}</td></tr>
         <tr><td>Ghi chú</td><td>${esc(o.note || '—')}</td></tr><tr><td>Người bán</td><td>${esc(uname(o.seller))} · ${fdt(o.at)}</td></tr><tr><td>Đợt nhặt hàng</td><td>${w ? (canWave() ? `<a href="#shop/w/${w.id}">${w.code}</a>` : w.code) : '<span class="muted">Chưa vào đợt nào</span>'}</td></tr>
         <tr><td>Giao hàng</td><td>${oStatusTag(o)}</td></tr></table>
         <div class="row" style="margin-top:10px">${orderActions(o)}</div></div>
       <div class="card"><div class="row between"><h2 style="margin:0">Danh sách đóng gói</h2><button class="btn sm" onclick="printPacking('${o.id}')">In phiếu đóng gói</button></div>
         <p class="small muted">Combo đã được tách thành từng món để người đóng hàng nhặt đủ.</p>
-        <table class="t"><tr><th style="width:40px"></th><th>Món</th><th>Số lượng</th></tr>${pack.map(l => { const sh = (orderShort(o).find(x => x.pid === l.pid) || {}).qty; return `<tr><td><input type="checkbox" style="width:auto"></td><td>${esc(pname(l.pid))}</td><td><b>${l.qty}</b>${sh ? ' ' + tag('thiếu ' + sh, 'bad') : ''}</td></tr>`; }).join('')}</table>
-        ${Object.keys(lots).length ? `<p class="small muted" style="margin-top:8px">Lấy từ lô: ${Object.entries(lots).map(([id, q]) => { const l = DB.lots.find(x => x.id === id); return l ? `${esc(pname(l.pid))} lô nhập ${fd(l.date)} × ${q}` : ''; }).filter(Boolean).join('; ')}</p>` : ''}</div></div>
+        <table class="t"><tr><th style="width:40px"></th><th>Món</th><th>Số lượng</th></tr>${pack.map(l => { const sh = (orderShort(o).find(x => x.pid === l.pid) || {}).qty; return `<tr><td><input type="checkbox" style="width:auto"></td><td>${esc(pname(l.pid))}</td><td><b>${l.qty}</b>${sh && seesStock() ? ' ' + tag('thiếu ' + sh, 'bad') : ''}</td></tr>`; }).join('')}</table>
+        ${Object.keys(lots).length && seesStock() ? `<p class="small muted" style="margin-top:8px">Lấy từ lô: ${Object.entries(lots).map(([id, q]) => { const l = DB.lots.find(x => x.id === id); return l ? `${esc(pname(l.pid))} lô nhập ${fd(l.date)} × ${q}` : ''; }).filter(Boolean).join('; ')}</p>` : ''}</div></div>
     ${delivCard(o)}
     <div class="card"><h2>Sản phẩm trong đơn</h2><div class="tw"><table class="t"><tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr>
       ${o.items.map(i => { const p = product(i.pid); return `<tr><td><b>${esc(pname(i.pid))}</b>${p && p.type === 'combo' ? `<div class="small muted">Gồm: ${p.items.map(c => `${c.qty * i.qty} ${esc(pname(c.pid))}`).join(', ')}</div>` : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price * i.qty)}</td></tr>`; }).join('')}
@@ -631,6 +641,7 @@ function requestOrderEdit(id) {
 }
 function deleteOrder(id) {
   const o = DB.orders.find(x => x.id === id), d = orderDebt(o);
+  if (orderGot(o)) return toast('Tiền của đơn đã xác nhận vào sổ quỹ, không xóa được. Liên hệ hỗ trợ.');
   if (d && debtPaid(d)) return toast('Đơn đã có khoản trả nợ được xác nhận, không xóa được. Liên hệ hỗ trợ.');
   confirmDelete('đơn ' + o.code, () => {
     restoreStock(o); DB.orders = DB.orders.filter(x => x.id !== id); DB.debts = DB.debts.filter(x => x.orderId !== id);
@@ -640,20 +651,21 @@ function deleteOrder(id) {
   });
 }
 let ORDER_LINES = 1;
+// Người đang có KPI thì chọn sẵn chiến dịch của đợt KPI đó để đơn được tính
+const myKpiCamp = () => { const n = Date.now(), k = DB.kpis.find(x => x.uids.includes(ME.id) && x.from <= n && n <= x.to); return k ? k.campaignId : ''; };
 function orderForm(id) {
   const o = id ? DB.orders.find(x => x.id === id) : null;
   if (o && !(canSellerEdit(o) || canHcEdit(o))) return toast('Bạn không sửa được đơn này');
-  const lines = o ? o.items : [{ pid: (DB.products.find(p => p.active !== false) || {}).id, qty: 1 }];
+  const lines = o ? o.items : [{}];
   ORDER_LINES = lines.length;
   const d = o && orderDebt(o), lockPaid = d && d.payments.length;
   modal(o ? `Sửa đơn ${o.code}${o.seller !== ME.id ? ' (Hậu cần sửa hộ)' : ''}` : 'Tạo đơn hàng', `<div class="grid g3"><div><label>Khách hàng</label><input id="of_c" value="${esc(o ? o.customer : '')}"></div><div><label>Số điện thoại</label><input id="of_ph" value="${esc(o ? o.phone || '' : '')}"></div><div><label>Địa chỉ</label><input id="of_a" value="${esc(o ? o.address : '')}"></div></div>
     <label>Sản phẩm</label><div id="of_lines">${lines.map((l, i) => orderLine(i, l, o)).join('')}</div><a onclick="addOrderLine()">${icon('plus', 14)} Thêm sản phẩm</a>
-    <div class="grid g2" style="margin-top:6px"><div><label>Ghi chú giao hàng</label><input id="of_n" value="${esc(o ? o.note || '' : '')}" placeholder="VD: gọi trước khi giao"></div><div><label>Bán gây quỹ cho chiến dịch (tùy chọn)</label><select id="of_camp"><option value="">(không)</option>${opts(campOpts(), o ? o.campaignId : '')}</select></div></div>
+    <div class="grid g2" style="margin-top:6px"><div><label>Ghi chú giao hàng</label><input id="of_n" value="${esc(o ? o.note || '' : '')}" placeholder="VD: gọi trước khi giao"></div><div><label>Thuộc chiến dịch (tiền thu tính cho chiến dịch đó)</label><select id="of_camp"><option value="">(không, tiền vào Quỹ bán hàng)</option>${opts(campOpts(), o ? o.campaignId : myKpiCamp())}</select></div></div>
     ${chk('of_paid', o ? o.paid : false, 'Đã thu tiền của khách', lockPaid ? 'disabled' : '')}
     <div class="note small">${o ? (o.seller === ME.id ? 'Sửa xong, đơn được gửi duyệt lại.' : 'Hậu cần sửa hộ: đơn giữ trạng thái đã duyệt, thay đổi được ghi log.') : 'Đơn mới đi theo quy trình duyệt đơn hàng. Nếu chưa thu tiền, số tiền tự động ghi vào công nợ của bạn. Hết hàng vẫn đặt được: kho được báo để nhập thêm.'}</div>`,
     [{ label: o ? 'Lưu đơn' : 'Tạo đơn', run() {
-      const items = [];
-      for (let i = 0; i < ORDER_LINES; i++) { const row = document.getElementById('ol_r' + i), q = Number(v('ol_q' + i)); if (row && q > 0) items.push({ pid: v('ol_p' + i), qty: q }); }
+      const rl = readLines(), items = rl.items; if (rl.err) { toast(rl.err); return false; }
       if (!v('of_c') || !items.length) { toast('Cần khách hàng và ít nhất một sản phẩm'); return false; }
       if (o) restoreStock(o);
       items.forEach(i => { const old = o && o.items.find(x => x.pid === i.pid); i.price = old ? old.price : product(i.pid).price; const r = consume(i.pid, i.qty); i.cost = r.cost; i.alloc = r.alloc; i.short = r.short; });
@@ -663,7 +675,7 @@ function orderForm(id) {
       let ord;
       if (o) {
         if (d && total < debtPaid(d)) { restoreStock({ items }); o.items.forEach(i => { const r = consume(i.pid, i.qty); i.alloc = r.alloc; i.cost = r.cost; i.short = r.short; }); toast('Tổng đơn mới nhỏ hơn số tiền đã trả'); return false; }
-        const before = money(orderTotal(o)); Object.assign(o, base);
+        const before = money(orderTotal(o)), oldCamp = o.campaignId || ''; Object.assign(o, base); if (oldCamp !== (o.campaignId || '')) moveOrderCampaign(o, oldCamp);
         o.history = (o.history || []).concat([{ at: Date.now(), by: ME.id, note: `Sửa đơn (${before} → ${money(total)})` }]);
         if (o.seller === ME.id) { o.returnNote = ''; wfStart(o, 'order'); }
         else { o.editRequest = null; if (o.status === 'cho_lay') { o.status = 'cho_nhat'; dlog(o, 'mo_dong_goi', 'Hậu cần sửa hộ'); } o.wf.log.push({ sys: 'gui', uid: ME.id, at: Date.now(), note: `Hậu cần sửa hộ (${before} → ${money(total)})` }); notify([o.seller], `Hậu cần đã sửa hộ đơn ${o.code}`, 'shop/o/' + o.id); }
@@ -674,7 +686,7 @@ function orderForm(id) {
       }
       // Thiếu hàng: vẫn nhận đơn và vẫn duyệt được; báo người quản lý kho nhập thêm
       ord.waitingStock = lack.length > 0;
-      if (lack.length) { notify(invUsers(), `Đơn ${ord.code} đặt khi hết hàng, thiếu ${shortText(lack)}: cần nhập thêm`, 'shop/products'); toast(`Đã nhận đơn ${ord.code}, đang thiếu ${shortText(lack)}. Kho đã được báo nhập thêm.`); }
+      if (lack.length) { notify(invUsers(), `Đơn ${ord.code} đặt khi hết hàng, thiếu ${shortText(lack)}: cần nhập thêm`, 'shop/products'); toast(seesStock() ? `Đã nhận đơn ${ord.code}, đang thiếu ${shortText(lack)}. Kho đã được báo nhập thêm.` : `Đã nhận đơn ${ord.code}. Một phần hàng phải chờ nhập thêm.`); }
       // Đồng bộ sổ quỹ / công nợ theo trạng thái thanh toán
       DB.ledger.entries = DB.ledger.entries.filter(e => !(e.ref === ord.id && e.status === 'cho'));
       const dd = orderDebt(ord);
@@ -687,7 +699,7 @@ function orderForm(id) {
 function orderLine(i, l = {}, o) {
   const avail = p => stockOf(p) + (o ? sumLines(o.items.flatMap(x => explode(x.pid, x.qty))).filter(x => x.pid === p.id).reduce((s, x) => s + x.qty, 0) : 0);
   const ps = DB.products.filter(p => p.active !== false || p.id === l.pid);
-  return `<div class="row" id="ol_r${i}" style="margin:4px 0;flex-wrap:nowrap"><select id="ol_p${i}" style="flex:1">${opts(ps.map(p => [p.id, `${p.name} · ${money(p.price)} · ${avail(p) > 0 ? 'còn ' + avail(p) : 'hết hàng, đặt trước chờ nhập'}`]), l.pid)}</select><input id="ol_q${i}" type="number" value="${l.qty ?? 1}" min="1" style="width:80px">
+  return `<div class="row" id="ol_r${i}" style="margin:4px 0;flex-wrap:nowrap"><select id="ol_p${i}" style="flex:1;min-width:0" onchange="const q=document.getElementById('ol_q${i}');if(!this.value)q.value='';else if(!q.value)q.value=1"><option value="">— chọn sản phẩm —</option>${opts(ps.map(p => [p.id, `${p.name} · ${money(p.price)}${seesStock() ? ` · ${avail(p) > 0 ? 'còn ' + avail(p) : 'hết hàng, đặt trước chờ nhập'}` : ''}`]), l.pid)}</select><input id="ol_q${i}" type="number" value="${l.qty ?? ''}" min="1" placeholder="SL" style="width:80px">
     <button class="btn sm bad" title="Bỏ sản phẩm này" onclick="document.getElementById('ol_r${i}').remove()">${icon('x', 14)}</button></div>`;
 }
 function addOrderLine() { document.getElementById('of_lines').insertAdjacentHTML('beforeend', orderLine(ORDER_LINES++)); }
@@ -790,7 +802,7 @@ function shopProfit() {
   const ap = DB.orders.filter(termVisible).filter(o => o.approval === 'da_duyet');
   const cash = o => { const d = orderDebt(o); return o.paid ? { got: orderTotal(o), pend: 0, left: 0 } : d ? { got: debtPaid(d), pend: debtPending(d), left: debtLeft(d) } : { got: 0, pend: 0, left: orderTotal(o) }; };
   const T = ap.reduce((t, o) => { const c = cash(o); t.sale += orderTotal(o); t.got += c.got; t.pend += c.pend; t.left += c.left; return t; }, { sale: 0, got: 0, pend: 0, left: 0 });
-  const bySeller = {}; ap.forEach(o => { const c = cash(o), r = bySeller[o.seller] = bySeller[o.seller] || { n: 0, sale: 0, got: 0, pend: 0, left: 0 }; r.n++; r.sale += orderTotal(o); r.got += c.got; r.pend += c.pend; r.left += c.left; });
+  const bySeller = {}; ap.forEach(o => { const c = cash(o), k = sellerKey(o), r = bySeller[k] = bySeller[k] || { n: 0, sale: 0, got: 0, pend: 0, left: 0 }; r.n++; r.sale += orderTotal(o); r.got += c.got; r.pend += c.pend; r.left += c.left; });
   // Lãi (giữ cách tính cũ): chỉ đơn đã thu đủ tiền và đã đủ hàng (đơn còn thiếu chưa có giá vốn cuối, giá nhập lô bù có thể khác)
   const base = ap.filter(orderSettled), pend = base.filter(o => orderShort(o).length), os = base.filter(o => !orderShort(o).length);
   const rows = {}; os.forEach(o => o.items.forEach(i => { const r = rows[i.pid] = rows[i.pid] || { qty: 0, rev: 0, cost: 0 }; r.qty += i.qty; r.rev += i.price * i.qty; r.cost += i.cost; }));
@@ -801,7 +813,7 @@ function shopProfit() {
     <div class="grid g4" style="margin-bottom:14px">${statTile('Doanh số đơn đã duyệt', money(T.sale), ap.length + ' đơn')}${statTile('Thực tế đã nhận', money(T.got), T.sale ? Math.round(T.got / T.sale * 100) + '% doanh số' : '', '', 'ok')}
       ${statTile('Chờ xác nhận', money(T.pend), 'TNV đã báo trả, chưa kiểm tra', can('debt.confirm') ? "location.hash='#shop/debts'" : '', T.pend ? 'warn' : '')}${statTile('TNV còn nợ', money(T.left), `${Object.values(bySeller).filter(r => r.left).length} người`, "location.hash='#shop/debts'", T.left ? 'bad' : '')}</div>
     <div class="card"><h2>Theo người bán</h2><div class="tw"><table class="t"><tr><th>Người bán</th><th>Số đơn</th><th>Doanh số</th><th>Đã nhận</th><th>Chờ xác nhận</th><th>Còn nợ</th><th></th></tr>
-      ${Object.entries(bySeller).sort((a, b) => b[1].left - a[1].left || b[1].sale - a[1].sale).map(([uid, r]) => `<tr><td><span style="white-space:nowrap">${esc(uname(uid))}</span></td><td>${r.n}</td><td>${money(r.sale)}</td><td>${money(r.got)}</td><td>${r.pend ? tag(money(r.pend), 'warn') : '—'}</td><td><b style="color:${r.left ? 'var(--bad)' : 'var(--ok)'}">${r.left ? money(r.left) : 'Đủ'}</b></td><td>${canDebt ? `<a class="btn sm" href="#shop/debt/${uid}">Chi tiết</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Chưa có đơn</td></tr>'}
+      ${Object.entries(bySeller).sort((a, b) => b[1].left - a[1].left || b[1].sale - a[1].sale).map(([uid, r]) => `<tr><td><span style="white-space:nowrap">${uid === '#ss' ? 'Gây quỹ tập thể' : esc(uname(uid))}</span></td><td>${r.n}</td><td>${money(r.sale)}</td><td>${money(r.got)}</td><td>${r.pend ? tag(money(r.pend), 'warn') : '—'}</td><td><b style="color:${r.left ? 'var(--bad)' : 'var(--ok)'}">${r.left ? money(r.left) : 'Đủ'}</b></td><td>${canDebt && uid !== '#ss' ? `<a class="btn sm" href="#shop/debt/${uid}">Chi tiết</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Chưa có đơn</td></tr>'}
       ${ap.length ? `<tr class="grp"><td>Tổng</td><td>${ap.length}</td><td>${money(T.sale)}</td><td>${money(T.got)}</td><td>${money(T.pend)}</td><td>${money(T.left)}</td><td></td></tr>` : ''}</table></div></div>
     <h2 style="margin:18px 0 10px">Lãi đã thực hiện</h2><p class="small muted" style="margin-top:-4px">Tính trên đơn đã thu đủ tiền. Giá vốn lấy theo giá nhập thực tế của từng lô đã xuất cho đơn (lô cũ xuất trước; phần đặt khi hết hàng lấy giá của lô nhập bù).</p>
     ${pend.length ? `<div class="note warn small">${pend.length} đơn đã thu tiền nhưng còn thiếu hàng (${pend.map(o => o.code).join(', ')}) chưa được tính lãi, vì giá nhập của lô bù chưa biết.</div>` : ''}
@@ -929,18 +941,18 @@ const canOwed = () => seesMoney() || can('dues.confirm') || can('debt.confirm');
 function owedRows() {
   return DB.users.filter(u => u.role !== 'SA' && (u.status === 'active' || DB.debts.some(d => d.uid === u.id && debtLeft(d)))).map(u => {
     const un = u.status === 'active' ? myUnpaid(u) : [], ds = debtSummary(u.id), qs = quarters().filter(q => duesRequired(u, q));
-    const q = un.filter(x => x.kind === 'quy'), p = un.filter(x => x.kind === 'phi'), k = un.filter(x => x.kind === 'kt');
+    const q = un.filter(x => x.kind === 'quy'), p = un.filter(x => x.kind === 'phi'), k = un.filter(x => ['kt', 'bu'].includes(x.kind));
     const my = DB.dues.filter(d => d.uid === u.id);
     return { u, qNeed: qs.length, qPaid: qs.filter(x => duesState(u.id, x) === 'xac_nhan').length, qOwe: q.reduce((s, x) => s + x.amount, 0), pOwe: p.reduce((s, x) => s + x.amount, 0), pList: p, kOwe: k.reduce((s, x) => s + x.amount, 0), kList: k, debt: ds.left,
       pend: my.filter(d => d.status === 'cho').reduce((s, d) => s + d.amount, 0) + ds.pend,
-      paid: my.filter(d => d.status === 'xac_nhan' && ((d.quarter || '').startsWith(DB.term) || d.eventId || d.colId)).reduce((s, d) => s + d.amount, 0) + ds.paid,
+      paid: my.filter(d => d.status === 'xac_nhan' && ((d.quarter || '').startsWith(DB.term) || d.eventId || d.colId || d.compId)).reduce((s, d) => s + d.amount, 0) + ds.paid,
       get total() { return this.qOwe + this.pOwe + this.kOwe + this.debt; } };
   });
 }
-UI.ow = { ban: '', only: true, q: '' };
+UI.ow = { ban: '', only: true, q: '', level: '' };
 function owedFiltered() {
   const f = UI.ow, q = f.q.toLowerCase();
-  return owedRows().filter(r => (!f.ban || r.u.ban === f.ban) && (!f.only || r.total > 0 || r.pend > 0) && (!q || (r.u.name + ' ' + (r.u.code || '')).toLowerCase().includes(q)))
+  return owedRows().filter(r => (!f.ban || r.u.ban === f.ban) && (!f.level || levelOf(r.u) === f.level) && (!f.only || r.total > 0 || r.pend > 0) && (!q || (r.u.name + ' ' + (r.u.code || '')).toLowerCase().includes(q)))
     .sort((a, b) => b.total - a.total || a.u.name.localeCompare(b.u.name));
 }
 function owedPage() {
@@ -952,11 +964,11 @@ function owedPage() {
       ${statTile('Chờ Ban Tài chính xác nhận', money(all.reduce((s, r) => s + r.pend, 0)), 'đã báo đóng / báo trả', can('dues.confirm') ? "location.hash='#finance/dues/confirm'" : '', 'warn')}
       ${statTile('Đã thu trong khóa', money(all.reduce((s, r) => s + r.paid, 0)), 'từ thành viên (đã xác nhận)', '', 'ok')}</div>
     <div class="filters"><input placeholder="Tìm tên hoặc mã TNV" value="${esc(f.q)}" onchange="UI.ow.q=this.value;render()">
-      <select onchange="UI.ow.ban=this.value;render()"><option value="">Mọi ban</option>${opts(BANS, f.ban)}</select>
+      <select onchange="UI.ow.ban=this.value;render()"><option value="">Mọi ban</option>${opts(BANS, f.ban)}</select>${levelSelect(f.level, 'UI.ow.level=this.value;render()')}
       <label class="chk"><input type="checkbox" ${f.only ? 'checked' : ''} onchange="UI.ow.only=this.checked;render()"> Chỉ người còn nợ / đang chờ xác nhận</label><span style="flex:1"></span>
       ${(can('dues.confirm') || can('debt.confirm')) && remindable ? `<button class="btn sm" onclick="owedRemind()">Nhắc ${remindable} người đang lọc</button>` : ''}<button class="btn sm" onclick="owedCSV()">Xuất CSV</button></div>
     <div class="tw"><table class="t"><tr><th>Thành viên</th><th>Quỹ quý</th><th>Tiền tham gia chưa đóng</th><th>Khoản thu khác</th><th>Nợ tiền hàng</th><th>Chờ xác nhận</th><th>Tổng còn phải nộp</th><th></th></tr>
-    ${L.map(r => `<tr><td><span style="white-space:nowrap">${esc(who(r.u))}</span><div class="small muted">${ROLES[r.u.role]} · ${esc(r.u.ban)}${r.u.status !== 'active' ? ' · ' + STATUS[r.u.status][0] : ''}</div></td>
+    ${L.map(r => `<tr><td><span style="white-space:nowrap">${esc(who(r.u))}</span><div class="small muted">${ROLES[r.u.role]}${levelOf(r.u) === 'CTV' ? ' · CTV' : ''} · ${esc(r.u.ban)}${r.u.status !== 'active' ? ' · ' + STATUS[r.u.status][0] : ''}</div></td>
       <td>${r.qNeed ? `${r.qPaid}/${r.qNeed} quý` : '—'}${r.qOwe ? `<div class="small" style="color:var(--bad)">thiếu ${money(r.qOwe)}</div>` : ''}</td>
       <td>${r.pOwe ? `<b>${money(r.pOwe)}</b><div class="small muted">${r.pList.map(x => esc(x.label.replace('Tiền tham gia: ', ''))).join(', ')}</div>` : '—'}</td>
       <td>${r.kOwe ? `<b>${money(r.kOwe)}</b><div class="small muted">${r.kList.map(x => esc(x.label.replace('Khoản thu: ', ''))).join(', ')}</div>` : '—'}</td>
@@ -964,7 +976,7 @@ function owedPage() {
       <td><b style="color:${r.total ? 'var(--bad)' : 'var(--ok)'}">${r.total ? money(r.total) : 'Đủ'}</b></td>
       <td>${canDetail ? `<a class="btn sm" href="#shop/debt/${r.u.id}">Chi tiết</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Không có ai trong bộ lọc này</td></tr>'}
     ${L.length ? `<tr class="grp"><td>Tổng ${L.length} người</td><td>${money(sum('qOwe'))}</td><td>${money(sum('pOwe'))}</td><td>${money(sum('kOwe'))}</td><td>${money(sum('debt'))}</td><td>${money(sum('pend'))}</td><td>${money(L.reduce((s, r) => s + r.total, 0))}</td><td></td></tr>` : ''}</table></div>
-    <p class="small muted">Quỹ quý tính đến ${qLabel(curQuarter())}, chỉ với thành viên đã vào trước khi hết quý. "Chờ xác nhận" là khoản thành viên đã báo đóng / báo trả nhưng Ban Tài chính chưa kiểm tra, chưa trừ vào số còn nợ.</p>`;
+    <p class="small muted">Quỹ quý chỉ tính cho người đã đăng ký hoạt động quý đó. "Chờ xác nhận" là khoản thành viên đã báo đóng / báo trả nhưng Ban Tài chính chưa kiểm tra, chưa trừ vào số còn nợ.</p>`;
 }
 function owedRemind() {
   const L = owedFiltered().filter(r => r.total > 0 && r.u.status === 'active');
@@ -989,7 +1001,7 @@ function shopDash() {
   const inR = live.filter(o => o.at >= from), n = fn => live.filter(fn).length, sh = Object.entries(shortages());
   const unpaid = live.reduce((s, o) => s + (o.paid ? 0 : orderDebt(o) ? debtLeft(orderDebt(o)) : 0), 0);
   const G = buckets(f.range).map(g => ({ label: g.label, vals: [inR.filter(o => o.at >= g.from && o.at < g.to).reduce((s, o) => s + orderTotal(o), 0)] }));
-  const sellers = {}; inR.forEach(o => { const r = sellers[o.seller] = sellers[o.seller] || [0, 0]; r[0] += orderTotal(o); r[1]++; });
+  const sellers = {}; inR.forEach(o => { const k = sellerKey(o), r = sellers[k] = sellers[k] || [0, 0]; r[0] += orderTotal(o); r[1]++; });
   const prods = sumLines(inR.flatMap(o => o.items.map(i => ({ pid: i.pid, qty: i.qty })))).sort((a, b) => b.qty - a.qty);
   const lbl = RANGES_SHOP.find(r => r[0] === f.range)[1].toLowerCase(), openW = DB.waves.filter(w => w.status === 'dang_nhat');
   return `<div class="filters"><select onchange="UI.sd.range=this.value;render()">${opts(RANGES_SHOP, f.range)}</select>
@@ -1006,6 +1018,6 @@ function shopDash() {
       ${statTile('Doanh số · ' + lbl, money(inR.reduce((s, o) => s + orderTotal(o), 0)), `${inR.length} đơn · TNV còn nợ ${money(unpaid)}`, "location.hash='#shop/profit'")}</div>
     <div class="card"><h2>Doanh số · ${lbl}</h2>${vchart(G, [{ name: 'Doanh số', cls: 's1' }])}${vtable(G, [{ name: 'Doanh số', cls: 's1' }])}</div>
     <div class="grid g2">
-      <div class="card"><div class="row between"><h2 style="margin:0">Người bán nhiều nhất · ${lbl}</h2>${allBtn('sellers', Object.keys(sellers).length)}</div>${hbars(Object.entries(sellers).sort((a, b) => b[1][0] - a[1][0]).slice(0, UI.sd.all.sellers ? 999 : 6).map(([uid, r]) => [uname(uid), r[0], `${money(r[0])} · ${r[1]} đơn`]))}</div>
+      <div class="card"><div class="row between"><h2 style="margin:0">Người bán nhiều nhất · ${lbl}</h2>${allBtn('sellers', Object.keys(sellers).length)}</div>${hbars(Object.entries(sellers).sort((a, b) => b[1][0] - a[1][0]).slice(0, UI.sd.all.sellers ? 999 : 6).map(([uid, r]) => [uid === '#ss' ? 'Gây quỹ tập thể' : uname(uid), r[0], `${money(r[0])} · ${r[1]} đơn`]))}</div>
       <div class="card"><div class="row between"><h2 style="margin:0">Sản phẩm bán chạy · ${lbl}</h2>${allBtn('prods', prods.length)}</div>${hbars(prods.slice(0, UI.sd.all.prods ? 999 : 6).map(l => [pname(l.pid), l.qty, l.qty + ' cái']))}</div></div>`;
 }

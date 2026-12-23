@@ -1,6 +1,6 @@
 // ===== Lõi: lưu trữ cục bộ, phân quyền, giao diện chung =====
 // Đọc PROJECT.md trước khi sửa. Đổi cấu trúc dữ liệu thì tăng DB_VERSION (và v trong data.js).
-const KEY = 'tnv_demo_v1', DB_VERSION = 9;
+const KEY = 'tnv_demo_v1', DB_VERSION = 10;
 let DB, ME = null, ROUTE = 'dashboard', PARAM = '', UI = {};
 
 const ROLES = { SA: 'Super Admin', CHT: 'Chi hội trưởng', CHP: 'Chi hội phó', TBTC: 'Trưởng ban Tài chính', TBNS: 'Trưởng ban Nhân sự', TBHC: 'Trưởng ban Hậu cần', TB: 'Trưởng ban', PB: 'Phó ban', TNV: 'Tình nguyện viên' };
@@ -12,6 +12,7 @@ const PERMS = [
   ['Truy cập module', 'view.finance', 'xem', 'Mở module Tài chính (đề xuất của mình, đóng quỹ, tiền tham gia, khoản thu)'],
   ['Truy cập module', 'view.shop', 'xem', 'Mở module Kho & bán hàng'],
   ['Truy cập module', 'view.campaigns', 'xem', 'Mở module Chiến dịch & sự kiện'],
+  ['Truy cập module', 'view.sponsors', 'xem', 'Mở module Nhà tài trợ (TNV chỉ thấy nhà tài trợ mình hoặc đội mình phụ trách)'],
   ['Truy cập module', 'view.requests', 'xem', 'Mở module Đề xuất & xin phép'],
   ['Truy cập module', 'view.kgbc', 'xem', 'Mở module Báo cáo công việc'],
   ['Truy cập module', 'view.complaints', 'xem', 'Mở module Khiếu nại / phản ánh'],
@@ -20,6 +21,7 @@ const PERMS = [
   ['Nhân sự & tài khoản', 'user.reset', 'tt', 'Cấp lại mật khẩu tạm'],
   ['Nhân sự & tài khoản', 'user.suspend', 'tt', 'Khóa / mở tài khoản'],
   ['Nhân sự & tài khoản', 'user.delete', 'tt', 'Xóa thành viên'],
+  ['Nhân sự & tài khoản', 'quarter.manage', 'tt', 'Mở / đóng đợt đăng ký hoạt động quý, ghi hộ, nhắc đăng ký'],
   ['Hệ thống', 'role.manage', 'tt', 'Cấu hình phân quyền, cài đặt hệ thống'],
   ['Hệ thống', 'audit.view', 'xem', 'Xem audit log'],
   ['Hệ thống', 'error.receive', 'xem', 'Nhận CC khi hệ thống báo lỗi'],
@@ -36,6 +38,8 @@ const PERMS = [
   ['Kho & bán hàng', 'inventory.manage', 'tt', 'Quản lý sản phẩm, nhập lô hàng'],
   ['Kho & bán hàng', 'debt.confirm', 'tt', 'Xác nhận TNV trả nợ'],
   ['Kho & bán hàng', 'shop.profit', 'xem', 'Xem báo cáo lãi bán hàng'],
+  ['Kho & bán hàng', 'kpi.manage', 'tt', 'Giao KPI bán hàng, lập và chỉnh buổi gây quỹ tập thể'],
+  ['Nhà tài trợ', 'sponsor.manage', 'tt', 'Quản lý mọi nhà tài trợ, lập đội tìm tài trợ, cấu hình hạng'],
   ['Chiến dịch & sự kiện', 'campaign.create', 'tt', 'Tạo / sửa chiến dịch và sự kiện con'],
   ['Chiến dịch & sự kiện', 'event.manage', 'tt', 'Sửa thông tin vận hành sự kiện (địa điểm, giờ tập trung, hạn đăng ký), kết thúc sự kiện'],
   ['Chiến dịch & sự kiện', 'campaign.registration.manage', 'xem', 'Xem danh sách đăng ký, câu trả lời, xuất CSV, dashboard form đăng ký'],
@@ -50,15 +54,15 @@ const PERM = Object.fromEntries(PERMS.map(p => [p.code, p]));
 const ALL_PERMS = PERMS.map(p => p.code);
 // Mẫu quyền mặc định theo role (Admin chỉnh được trong trang Phân quyền; lưu ở DB.rolePerms)
 // Module mở cho mọi người theo mặc định; Nhân sự chỉ BTT, trưởng/phó ban mở được (Admin đổi được)
-const VIEW_BASE = ['view.finance', 'view.shop', 'view.campaigns', 'view.requests', 'view.kgbc', 'view.complaints'];
+const VIEW_BASE = ['view.finance', 'view.shop', 'view.campaigns', 'view.sponsors', 'view.requests', 'view.kgbc', 'view.complaints'];
 const VIEW_LEAD = VIEW_BASE.concat(['view.members']);
 const ROLE_DEFAULTS = {
   SA: ALL_PERMS,
   CHT: ALL_PERMS,
-  CHP: [...VIEW_LEAD, 'finance.view', 'order.view_all', 'campaign.create', 'event.manage', 'campaign.registration.manage', 'report_space.create'],
-  TBTC: [...VIEW_LEAD, 'finance.view', 'expense.review', 'fund.confirm', 'dues.confirm', 'fin.reconcile', 'order.view_all', 'debt.confirm', 'shop.profit', 'report_space.create'],
-  TBNS: [...VIEW_LEAD, 'user.create', 'user.edit', 'user.reset', 'user.delete', 'event.manage', 'campaign.registration.manage', 'attendance.manual_checkin', 'report_space.create'],
-  TBHC: [...VIEW_LEAD, 'order.view_all', 'order.approve', 'inventory.manage', 'report_space.create'],
+  CHP: [...VIEW_LEAD, 'finance.view', 'order.view_all', 'campaign.create', 'event.manage', 'campaign.registration.manage', 'report_space.create', 'sponsor.manage'],
+  TBTC: [...VIEW_LEAD, 'finance.view', 'expense.review', 'fund.confirm', 'dues.confirm', 'fin.reconcile', 'order.view_all', 'debt.confirm', 'shop.profit', 'report_space.create', 'quarter.manage', 'kpi.manage', 'sponsor.manage'],
+  TBNS: [...VIEW_LEAD, 'user.create', 'user.edit', 'user.reset', 'user.delete', 'quarter.manage', 'event.manage', 'campaign.registration.manage', 'attendance.manual_checkin', 'report_space.create'],
+  TBHC: [...VIEW_LEAD, 'order.view_all', 'order.approve', 'inventory.manage', 'kpi.manage', 'report_space.create'],
   TB: [...VIEW_LEAD, 'report_space.create'],
   PB: [...VIEW_LEAD, 'report_space.create'],
   TNV: [...VIEW_BASE]
@@ -66,7 +70,7 @@ const ROLE_DEFAULTS = {
 // Quyền mặc định theo ban: mọi thành viên của ban đều có (Admin chỉnh được; lưu ở DB.banPerms)
 const BAN_DEFAULTS = { 'Ban Tài chính': ['finance.view'] };
 // Module: route → quyền mở module. Admin còn tắt hẳn được một module cho cả chi hội (DB.modOff)
-const MODULES = { members: ['Nhân sự', 'view.members'], finance: ['Tài chính', 'view.finance'], shop: ['Kho & bán hàng', 'view.shop'], campaigns: ['Chiến dịch & sự kiện', 'view.campaigns'], requests: ['Đề xuất & xin phép', 'view.requests'], kgbc: ['Báo cáo công việc', 'view.kgbc'], complaints: ['Khiếu nại / phản ánh', 'view.complaints'] };
+const MODULES = { members: ['Nhân sự', 'view.members'], finance: ['Tài chính', 'view.finance'], shop: ['Kho & bán hàng', 'view.shop'], campaigns: ['Chiến dịch & sự kiện', 'view.campaigns'], sponsors: ['Nhà tài trợ', 'view.sponsors'], requests: ['Đề xuất & xin phép', 'view.requests'], kgbc: ['Báo cáo công việc', 'view.kgbc'], complaints: ['Khiếu nại / phản ánh', 'view.complaints'] };
 const ROUTE_MODULE = { events: 'campaigns', regs: 'campaigns', dues: 'finance' };
 // Whitelist: quyền TB/PB được cấp cho TNV trong ban mình
 const BAN_GRANTS = {
@@ -78,8 +82,8 @@ const BAN_GRANTS = {
   'Ban Văn nghệ': ['report_space.create']
 };
 // Tiền tố mã tự sinh: XXX-năm-số thứ tự
-const CODE = { order: 'ORD', expense: 'EXP', income: 'INC', campaign: 'CMP', event: 'EVT', report: 'RPT', complaint: 'CPL', dues: 'QUY', fee: 'TG', colPay: 'KT', collection: 'KTK', transfer: 'CQ', wave: 'WAV' };
-const SOURCES = { ban_hang: 'Lãi bán hàng', tai_tro: 'Tài trợ', tnv: 'Thu từ TNV', khac: 'Thu khác' };
+const CODE = { order: 'ORD', expense: 'EXP', income: 'INC', campaign: 'CMP', event: 'EVT', report: 'RPT', complaint: 'CPL', dues: 'QUY', fee: 'TG', colPay: 'KT', collection: 'KTK', transfer: 'CQ', wave: 'WAV', kpi: 'KPI', session: 'GQ', comp: 'BU', buPay: 'TB', sponsor: 'NTT', gift: 'TT', task: 'CV', plan: 'KH' };
+const SOURCES = { ban_hang: 'Bán hàng', gay_quy: 'Gây quỹ tập thể', tai_tro: 'Tài trợ', tnv: 'Thu từ TNV', khac: 'Thu khác' };
 
 // ---------- lưu trữ ----------
 function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { reportError('Lưu dữ liệu', e.message); } }
@@ -240,7 +244,8 @@ function modal(title, body, actions = [], wide = false) {
   document.getElementById('modal').innerHTML = `<div class="bg" onclick="if(event.target===this)closeModal()"><div class="box ${wide ? 'wide' : ''}">
     <div class="mh"><span>${title}</span><a class="iconbtn" onclick="closeModal()" title="Đóng">${icon('x')}</a></div><div class="mb">${body}</div>
     <div class="mf"><button class="btn" onclick="closeModal()">Đóng</button>${actions.map((a, i) => `<button class="btn ${a.cls || 'pri'}" onclick="runModal(${i})">${a.label}</button>`).join('')}</div></div></div>`;
-  const f = document.querySelector('#modal input:not([type=checkbox]):not([type=radio]),#modal textarea,#modal select'); if (f) f.focus();
+  labelTables(document.getElementById('modal'));
+  const f = window.innerWidth > 860 && document.querySelector('#modal input:not([type=checkbox]):not([type=radio]),#modal textarea,#modal select'); if (f) f.focus();
 }
 function runModal(i) {
   let r;
@@ -284,7 +289,7 @@ function doLogin() {
   if (!u || u.pass !== pass) return renderLogin('login', 'Sai email hoặc mật khẩu.');
   if (u.status !== 'active') return renderLogin('login', 'Tài khoản đang bị tạm khóa. Liên hệ Admin.');
   ME = u; sessionStorage.setItem(KEY + '_me', u.id);
-  audit('Đăng nhập', u.email); eventReminders(); wfReminders(); save(); location.hash = '#dashboard'; render();
+  audit('Đăng nhập', u.email); eventReminders(); wfReminders(); extraReminders(); save(); location.hash = '#dashboard'; render();
 }
 function doForgot() {
   const email = v('fg_email').toLowerCase();
@@ -313,21 +318,21 @@ function doForceChange() {
 function logout() { ME = null; sessionStorage.removeItem(KEY + '_me'); location.hash = ''; render(); }
 function switchUser(id) {
   const u = user(id); if (!u) return;
-  ME = u; sessionStorage.setItem(KEY + '_me', id); eventReminders(); wfReminders(); save(); render();
+  ME = u; sessionStorage.setItem(KEY + '_me', id); eventReminders(); wfReminders(); extraReminders(); save(); render();
 }
 
 // ---------- khung giao diện ----------
 const MENU = [
-  ['grp', 'Tổng quan'], ['dashboard', 'home', 'Bảng điều khiển'], ['profile', 'user', 'Thông tin cá nhân'],
+  ['grp', 'Tổng quan'], ['dashboard', 'home', 'Bảng điều khiển'], ['profile', 'user', 'Thông tin cá nhân'], ['quarter', 'calendar', 'Đăng ký hoạt động quý'],
   ['grp', 'Tổ chức'], ['members', 'users', 'Nhân sự'], ['permissions', 'shield', 'Phân quyền & ủy quyền', () => can('role.manage') || isLeader()],
   ['workflows', 'flow', 'Quy trình duyệt', () => can('workflow.manage')],
   ['audit', 'log', 'Audit log', () => can('audit.view') || can('error.receive')], ['terms', 'archive', 'Nhiệm kỳ', () => can('term.manage')],
-  ['grp', 'Nghiệp vụ'], ['finance', 'wallet', 'Tài chính'], ['shop', 'box', 'Kho & bán hàng'], ['campaigns', 'flag', 'Chiến dịch & sự kiện'],
+  ['grp', 'Nghiệp vụ'], ['finance', 'wallet', 'Tài chính'], ['shop', 'box', 'Kho & bán hàng'], ['campaigns', 'flag', 'Chiến dịch & sự kiện'], ['sponsors', 'gift', 'Nhà tài trợ'],
   ['regs', 'users', 'Quản lý form đăng ký', () => canRegsDash()], ['requests', 'form', 'Đề xuất & xin phép'],
   ['kgbc', 'file', 'Báo cáo công việc'], ['complaints', 'message', 'Khiếu nại / phản ánh'],
   ['grp', 'Tiện ích'], ['notifications', 'bell', 'Thông báo'], ['help', 'help', 'Hướng dẫn sử dụng'], ['settings', 'settings', 'Cài đặt']
 ];
-const PAGE_TITLES = { dashboard: 'Bảng điều khiển', profile: 'Thông tin cá nhân', members: 'Nhân sự', permissions: 'Phân quyền & ủy quyền', audit: 'Audit log', terms: 'Nhiệm kỳ', finance: 'Tài chính', shop: 'Kho & bán hàng', campaigns: 'Chiến dịch', events: 'Sự kiện', kgbc: 'Báo cáo công việc', complaints: 'Khiếu nại / phản ánh', notifications: 'Thông báo', help: 'Hướng dẫn', search: 'Tìm kiếm', settings: 'Cài đặt' , workflows: 'Quy trình duyệt', requests: 'Đề xuất & xin phép', regs: 'Quản lý form đăng ký', dues: 'Đóng quỹ thành viên' };
+const PAGE_TITLES = { dashboard: 'Bảng điều khiển', profile: 'Thông tin cá nhân', members: 'Nhân sự', permissions: 'Phân quyền & ủy quyền', audit: 'Audit log', terms: 'Nhiệm kỳ', finance: 'Tài chính', shop: 'Kho & bán hàng', campaigns: 'Chiến dịch', events: 'Sự kiện', kgbc: 'Báo cáo công việc', complaints: 'Khiếu nại / phản ánh', notifications: 'Thông báo', help: 'Hướng dẫn', search: 'Tìm kiếm', settings: 'Cài đặt' , workflows: 'Quy trình duyệt', requests: 'Đề xuất & xin phép', regs: 'Quản lý form đăng ký', dues: 'Đóng quỹ thành viên', quarter: 'Đăng ký hoạt động quý', sponsors: 'Nhà tài trợ' };
 function toggleSide() {
   if (window.innerWidth <= 860) document.getElementById('side').classList.toggle('open');
   else { document.querySelector('.shell').classList.toggle('mini'); localStorage.setItem(KEY + '_mini', document.querySelector('.shell').classList.contains('mini') ? '1' : ''); }
@@ -340,7 +345,7 @@ function render() {
   const h = location.hash.slice(1) || 'dashboard', i = h.indexOf('/');
   const r = i < 0 ? h : h.slice(0, i);
   ROUTE = VIEWS[r] ? r : 'dashboard'; PARAM = i < 0 ? '' : h.slice(i + 1);
-  if (typeof autoComplete === 'function') autoComplete();
+  autoComplete(); syncCogs();
   const view = VIEWS[ROUTE];
   let body;
   try { body = modOk(ROUTE) ? view.render() : `<div class="card" style="max-width:560px"><h2>${icon('shield', 18)} Module đang bị khóa</h2><p class="small">${modOn(ROUTE_MODULE[ROUTE] || ROUTE) ? 'Bạn chưa được mở module này. Liên hệ BTT hoặc trưởng ban nếu cần.' : 'Module này đang tắt cho cả chi hội.'}</p></div>`; } catch (e) { console.error(e); body = '<p>Không hiển thị được trang này.</p>'; reportError('Hiển thị trang ' + ROUTE, e.message); }
@@ -369,8 +374,28 @@ function render() {
       </div>
       <div class="crumb">Trang chủ ${icon('chevron', 13)} <span>${PAGE_TITLES[ROUTE] || ''}</span></div>
       <main class="content" id="content">${body}</main>
-    </div></div>`;
+    </div><div class="sideveil" onclick="toggleSide()"></div>${bottomNav()}</div>`;
   if (view.after) view.after();
+  labelTables(document.getElementById('content'));
+  // Điện thoại: thanh tab cuộn ngang, đưa tab đang mở vào khung nhìn
+  document.querySelectorAll('#content .tabs').forEach(t => { const on = t.querySelector('a.on'); if (on) t.scrollLeft = on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; });
+  if (LAST_HASH !== location.hash) { LAST_HASH = location.hash; window.scrollTo(0, 0); }
+}
+let LAST_HASH = '';
+// Trên điện thoại mỗi dòng bảng hiện thành một thẻ: chép tên cột vào từng ô để CSS hiện nhãn (bảng ma trận vẫn cuộn ngang)
+function labelTables(root) {
+  if (!root) return;
+  root.querySelectorAll('table.t:not(.matrix):not(.pl)').forEach(t => {
+    const head = [...t.rows].find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH')); if (!head) return;
+    const names = []; [...head.cells].forEach(c => { for (let i = 0; i < c.colSpan; i++) names.push(c.textContent.trim()); });
+    t.classList.add('stack'); head.classList.add('hd');
+    [...t.rows].filter(r => r !== head).forEach(r => { let i = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && names[i]) c.dataset.l = names[i]; else c.classList.add('nolb'); i += c.colSpan; }); });
+  });
+}
+// Thanh dưới cho điện thoại: các mục hay dùng, còn lại mở menu đầy đủ
+function bottomNav() {
+  const L = [['dashboard', 'home', 'Trang chủ'], ['campaigns', 'flag', 'Sự kiện'], ['shop', 'box', 'Bán hàng'], ['finance', 'wallet', 'Tài chính'], ['kgbc', 'file', 'Báo cáo']].filter(m => modOk(m[0])).slice(0, 4);
+  return `<nav class="bnav">${L.map(m => `<a href="#${m[0]}" class="${ROUTE === m[0] || (m[0] === 'campaigns' && ROUTE === 'events') ? 'on' : ''}">${icon(m[1], 21)}<span>${m[2]}</span></a>`).join('')}<a onclick="toggleSide()">${icon('menu', 21)}<span>Menu</span></a></nav>`;
 }
 function toggleBell(e) {
   e.stopPropagation();

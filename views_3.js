@@ -92,7 +92,7 @@ function campDetail(c) {
   const evCard = e => { const reg = e.regs.find(r => r.uid === ME.id); return `<div class="evrow"><div class="evdate"><b>${new Date(e.start).getDate()}</b><span>Th${new Date(e.start).getMonth() + 1}</span></div>
     <div style="flex:1;min-width:0"><div class="row"><a href="#events/${e.id}"><b>${esc(e.name)}</b></a><span class="small muted">${e.code}</span></div>
     <div class="small muted">${icon('clock', 13)} ${fdt(e.start)} → ${fdt(e.end)} · ${icon('pin', 13)} ${esc(e.location)}</div>
-    <div class="row" style="margin-top:4px">${tag(...stateOf(e))} ${feeTag(e)} ${evFull(e) ? tag('Đã đủ số lượng', 'bad') : e.regClosed ? tag('Đã khóa đăng ký') : ''} <span class="small">${quotaText(e)}</span> ${reg ? tag(reg.late ? 'Bạn đã đăng ký (muộn)' : 'Bạn đã đăng ký', reg.late ? 'warn' : 'ok') : ''}</div></div>
+    <div class="row" style="margin-top:4px">${tag(...stateOf(e))} ${feeTag(e)} ${e.fundraise ? tag('Gây quỹ tập thể', 'pri') : ''} ${evFull(e) ? tag('Đã đủ số lượng', 'bad') : e.regClosed ? tag('Đã khóa đăng ký') : ''} <span class="small">${quotaText(e)}</span> ${reg ? tag(reg.late ? 'Bạn đã đăng ký (muộn)' : 'Bạn đã đăng ký', reg.late ? 'warn' : 'ok') : ''}</div></div>
     <a class="btn sm" href="#events/${e.id}">${reg || !regOpen(e) ? 'Xem' : 'Xem & đăng ký'}</a></div>`; };
   return `<a href="#campaigns">← Danh sách chiến dịch</a>
     <div class="hero card"><div class="row between"><span>${tag(...stateOf(c))} <span class="small muted">${c.code}</span></span><div class="row">
@@ -106,7 +106,7 @@ function campDetail(c) {
       <div class="card"><div class="row between"><h2 style="margin:0">Sự kiện trong chiến dịch (${evs.length})</h2>${can('campaign.create') && c.status === 'open' ? `<button class="btn sm pri" onclick="eventForm('${c.id}')">${icon('plus', 14)} Thêm sự kiện</button>` : ''}</div>
         ${evs.map(evCard).join('') || '<p class="muted small" style="margin-top:10px">Chưa có sự kiện con. Chiến dịch không bắt buộc có sự kiện ngay khi tạo; BTT thêm sau.</p>'}</div>
       <div class="card md">${md(c.description) || '<p class="muted">Chưa có mô tả.</p>'}${attachHtml(c.attachments)}</div></div>
-      <div>${seesMoney() ? `<div class="card"><h2>Tài chính chiến dịch</h2>${campFinanceHtml(c)}</div>` : ''}
+      <div>${seesMoney() ? `<div class="card"><h2>Tài chính chiến dịch</h2>${campFinanceHtml(c)}</div>` : ''}${kpiCampCard(c)}
         ${campEvents(c).some(e => e.fee > 0) ? `<div class="card"><h2>Sự kiện thu tiền tham gia</h2>${campEvents(c).filter(e => e.fee > 0).map(e => `<div class="small" style="margin:6px 0"><a href="#events/${e.id}">${esc(e.name)}</a> · <b>${money(e.fee)}</b>${e.regs.some(r => r.uid === ME.id) ? ' · ' + tag(...DUES_STATUS[feeState(ME.id, e.id)]) : ''}</div>`).join('')}<p class="small muted">Tiền tham gia do người tạo sự kiện đặt, chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV (tách riêng với kinh phí chương trình và quỹ). Đóng xong bấm "Tôi đã đóng" ở trang sự kiện hoặc Tài chính.</p></div>` : ''}</div></div>
     ${logHtml(c.log)}`;
 }
@@ -161,7 +161,7 @@ function trackChanges(x, d, fields) {
 // ----- Form sự kiện con: BTT sửa toàn bộ; người có event.manage chỉ sửa thông tin vận hành -----
 let QB = [];
 function eventForm(cid, id) {
-  const n = Date.now(), c = camp(cid), e = id ? evt(id) : { name: '', location: '', lat: 21.0285, lng: 105.8542, start: Math.max(n, c.start) + 2 * DAY, end: Math.max(n, c.start) + 2 * DAY + 6 * HOUR, deadline: Math.max(n, c.start) + DAY, ciStart: Math.max(n, c.start) + 2 * DAY - HOUR / 2, ciEnd: Math.max(n, c.start) + 2 * DAY + HOUR, maxParticipants: 0, fee: 0, description: '## Công việc\n\n## Yêu cầu\n- \n\n## Quyền lợi\n- \n', attachments: [], questions: [], regs: [] };
+  const n = Date.now(), c = camp(cid), e = id ? evt(id) : { name: '', location: '', lat: 21.0285, lng: 105.8542, start: Math.max(n, c.start) + 2 * DAY, end: Math.max(n, c.start) + 2 * DAY + 6 * HOUR, deadline: Math.max(n, c.start) + DAY, ciStart: Math.max(n, c.start) + 2 * DAY - HOUR / 2, ciEnd: Math.max(n, c.start) + 2 * DAY + HOUR, maxParticipants: 0, fee: 0, description: '## Công việc\n\n## Yêu cầu\n- \n\n## Quyền lợi\n- \n', attachments: [], questions: [], regs: [], fundraise: false };
   const full = !id || canEditEvent(e), dis = full ? '' : 'disabled';
   QB = JSON.parse(JSON.stringify(e.questions || []));
   modal(id ? 'Sửa sự kiện' : 'Thêm sự kiện vào "' + esc(c.name) + '"', `${full ? '' : '<div class="note small">Bạn có quyền quản lý vận hành sự kiện: sửa địa điểm, giờ tập trung / điểm danh và hạn đăng ký. Ngày tổ chức và nội dung do BTT (người tạo) sửa.</div>'}
@@ -173,6 +173,7 @@ function eventForm(cid, id) {
     <div><label>Hạn đăng ký</label><input id="ef_d" type="datetime-local" value="${toDT(e.deadline)}"></div>
     <div><label>Số TNV tối đa (0 = không giới hạn)</label><input id="ef_max" type="number" min="0" value="${e.maxParticipants || 0}" ${dis}></div>
     <div><label>Tiền tham gia mỗi TNV (đ, 0 = không thu) · ăn uống, đi lại, sinh hoạt</label><input id="ef_fee" type="number" min="0" step="10000" value="${e.fee || 0}" ${dis}></div></div>
+    ${chk('ef_fund', e.fundraise, 'Sự kiện gây quỹ tập thể (tiền thu được trừ vào KPI bán hàng của người tham gia)', dis)}
     ${full ? '<p class="small muted">Có thu tiền tham gia: TNV đăng ký xong đóng tiền rồi bấm "Tôi đã đóng", Ban Tài chính xác nhận; TNV ngoài thì Ban Tài chính ghi nhận trực tiếp. Tiền này vào túi "Tiền tham gia của TNV" của sự kiện, tách riêng với kinh phí chương trình và quỹ.</p>' : ''}
     <p class="small muted">Check-in chỉ được trong khung giờ trên và trong bán kính ${RADIUS} m quanh tọa độ GPS.${id ? ` Hiện có ${e.regs.length} người đăng ký; sửa giờ, địa điểm sẽ báo cho họ.` : ''}</p>
     ${full ? mdEditor('ef_desc', e.description) + `<label>File đính kèm (URL, mỗi dòng một link)</label><textarea id="ef_att" style="min-height:50px">${esc((e.attachments || []).join('\n'))}</textarea>
@@ -184,7 +185,7 @@ function eventForm(cid, id) {
       if (full) {
         const qs = QB.filter(q => q.label.trim());
         if (qs.some(q => ['choice', 'multi'].includes(q.type) && q.options.length < 2)) { toast('Câu hỏi lựa chọn cần ít nhất 2 phương án'); return false; }
-        Object.assign(d, { name: v('ef_name'), start: fromDT(v('ef_s')), end: fromDT(v('ef_e')), maxParticipants: Math.max(0, parseInt(v('ef_max')) || 0), fee: Math.max(0, Number(v('ef_fee')) || 0), description: document.getElementById('ef_desc').value, attachments: v('ef_att').split('\n').map(x => x.trim()).filter(Boolean), questions: qs });
+        Object.assign(d, { name: v('ef_name'), start: fromDT(v('ef_s')), end: fromDT(v('ef_e')), maxParticipants: Math.max(0, parseInt(v('ef_max')) || 0), fee: Math.max(0, Number(v('ef_fee')) || 0), fundraise: v('ef_fund'), description: document.getElementById('ef_desc').value, attachments: v('ef_att').split('\n').map(x => x.trim()).filter(Boolean), questions: qs });
         if (!d.name) { toast('Nhập tên sự kiện'); return false; }
         if (!(d.end > d.start)) { toast('Giờ kết thúc phải sau giờ bắt đầu'); return false; }
         if (id && d.maxParticipants > 0 && d.maxParticipants < e.regs.length) { toast(`Giới hạn không được nhỏ hơn số đã đăng ký (${e.regs.length})`); return false; }
@@ -261,7 +262,7 @@ function eventDetail(e) {
     <div class="grid cgrid">
       <div class="card md">${md(e.description) || '<p class="muted">Chưa có mô tả.</p>'}${attachHtml(e.attachments)}
         ${e.questions.length ? `<h3>Khi đăng ký bạn sẽ trả lời</h3><ul>${e.questions.map(q => `<li>${esc(q.label)}${q.required ? ' <span style="color:var(--bad)">*</span>' : ''} <span class="muted small">(${Q_TYPES[q.type]})</span></li>`).join('')}</ul>` : ''}</div>
-      <div><div class="card"><h2>Điểm danh</h2><p class="small">Giờ tập trung / check-in: ${fdt(e.ciStart)} → ${fdt(e.ciEnd)}<br>Bán kính cho phép: ${RADIUS} m · Tọa độ ${e.lat}, ${e.lng}</p>${att}</div>
+      <div><div class="card"><h2>Điểm danh</h2><p class="small">Giờ tập trung / check-in: ${fdt(e.ciStart)} → ${fdt(e.ciEnd)}<br>Bán kính cho phép: ${RADIUS} m · Tọa độ ${e.lat}, ${e.lng}</p>${att}</div>${eventSessionCard(e)}
         ${others.length ? `<div class="card"><h2>Sự kiện khác trong chiến dịch</h2><p class="small muted">Bạn được đăng ký nhiều sự kiện nếu còn chỗ.</p>${others.map(x => `<div class="small" style="margin:6px 0"><a href="#events/${x.id}">${esc(x.name)}</a> · ${fd(x.start)} ${x.regs.some(r => r.uid === ME.id) ? tag('Đã đăng ký', 'ok') : evFull(x) ? tag('Đủ', 'bad') : ''}</div>`).join('')}</div>` : ''}
         <div class="card"><h2>Theo dõi lộ trình <span class="tag">V2.0</span></h2><p class="small muted">Phiên bản 2.0: ghi vị trí 3 phút/lần, cảnh báo khi đứng yên quá 20 phút.</p><button class="btn" disabled>${icon('buoy', 15)} Tôi đang nghỉ an toàn</button></div></div></div>
     ${canSeeRegs(e) ? regTable(e) : ''}${logHtml(e.log)}`;
@@ -433,16 +434,16 @@ const canEditSpace = s => s.creator === ME.id || ME.role === 'SA';
 UI.kg = { mode: 'nguoi', range: 'today', from: '', to: '' };
 VIEWS.kgbc = {
   render() {
-    const s = DB.spaces.find(x => x.id === PARAM);
-    if (s && canSeeSpace(s)) return spaceDetail(s);
+    const [p0, p1 = '', p2] = PARAM.split('/'), s = DB.spaces.find(x => x.id === p0);
+    if (s && canSeeSpace(s)) return spaceDetail(s, p1, p2);
     const mine = DB.spaces.filter(x => x.members.includes(ME.id)), others = isAdmin() ? DB.spaces.filter(x => !x.members.includes(ME.id)) : [];
     const editBtn = x => canEditSpace(x) ? `<button class="btn sm" onclick="spaceForm('${x.id}')">${icon('edit', 14)} Sửa / thêm người</button>` : '';
-    const link = x => x.kind === 'su_kien' ? 'Sự kiện: ' + esc((evt(x.eventId) || {}).name || '') : 'Họp thường kỳ';
+    const link = x => x.kind === 'su_kien' ? 'Sự kiện: ' + esc((evt(x.eventId) || {}).name || '') : x.kind === 'doi' ? 'Đội, nhóm việc' : 'Họp thường kỳ';
     const card = x => `<div class="card" style="margin:0"><div class="row between"><h2 style="margin:0"><a href="#kgbc/${x.id}">${esc(x.name)}</a></h2>${spaceFlag(x) ? tag('Vi phạm: chưa add Admin/CHT', 'bad') : ''}</div>
-      <div class="small muted" style="margin-top:6px">${link(x)} · Tạo bởi ${esc(uname(x.creator))} · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`;
-    return `<div class="row between"><div><h1>Báo cáo công việc</h1><p class="sub">Không gian báo cáo (KGBC) theo sự kiện hoặc họp thường kỳ. TNV báo trong ban, TB/PB báo trong BCH, BTT báo trong BTT.</p></div>${can('report_space.create') ? `<button class="btn pri" onclick="spaceForm()">${icon('plus', 15)} Tạo KGBC</button>` : ''}</div>
+      <div class="small muted" style="margin-top:6px">${link(x)} · Tạo bởi ${esc(uname(x.creator))} · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo · ${spaceTasks(x).length} phiếu nộp</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`;
+    return `<div class="row between"><div><h1>Báo cáo công việc</h1><p class="sub">Không gian báo cáo (KGBC) theo sự kiện, họp thường kỳ hoặc đội. Mỗi KGBC có báo cáo ngày, phiếu nộp công việc / kế hoạch và nơi tổng hợp link, file. TNV báo trong ban, TB/PB báo trong BCH, BTT báo trong BTT.</p></div>${can('report_space.create') ? `<button class="btn pri" onclick="spaceForm()">${icon('plus', 15)} Tạo KGBC</button>` : ''}</div>
       ${s && !s.members.includes(ME.id) ? '<div class="note warn">Bạn không phải thành viên KGBC này nên chỉ xem được thông tin tổng quát.</div>' : ''}
-      <h3>KGBC của tôi</h3><div class="grid g2">${mine.map(card).join('') || '<p class="muted">Bạn chưa thuộc KGBC nào</p>'}</div>
+      ${myTasksHtml()}<h3>KGBC của tôi</h3><div class="grid g2">${mine.map(card).join('') || '<p class="muted">Bạn chưa thuộc KGBC nào</p>'}</div>
       ${others.length ? `<h3>KGBC khác ${ME.role === 'SA' ? '(bạn chưa được add; Super Admin vẫn mở xem được đầy đủ)' : '(bạn chưa được add nên chỉ xem thông tin tổng quát)'}</h3><div class="grid g2">${others.map(x => `<div class="card" style="margin:0"><div class="row between">${ME.role === 'SA' ? `<a href="#kgbc/${x.id}"><b>${esc(x.name)}</b></a>` : `<b>${esc(x.name)}</b>`}${spaceFlag(x) ? tag('Vi phạm', 'bad') : ''}</div><div class="small muted" style="margin-top:6px">Người tạo: ${esc(uname(x.creator))} (${esc((user(x.creator) || {}).ban || '')}) · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`).join('')}</div>` : ''}`;
   }
 };
@@ -451,7 +452,7 @@ function spaceForm(id) {
   if (s && !canEditSpace(s)) return toast('Chỉ người tạo KGBC hoặc Super Admin sửa được');
   const owner = s ? s.creator : ME.id, has = uid => s ? s.members.includes(uid) : uid === ME.id;
   const cand = DB.users.filter(u => u.status === 'active' || (s && s.members.includes(u.id)));
-  modal(s ? 'Sửa KGBC · thêm / bớt người' : 'Tạo không gian báo cáo', `<label>Tên KGBC</label><input id="sf_name" value="${esc(s ? s.name : '')}"><div class="grid g2"><div><label>Loại</label><select id="sf_kind">${opts([['su_kien', 'Gắn với sự kiện'], ['hop', 'Họp thường kỳ']], s ? s.kind : '')}</select></div>
+  modal(s ? 'Sửa KGBC · thêm / bớt người' : 'Tạo không gian báo cáo', `<label>Tên KGBC</label><input id="sf_name" value="${esc(s ? s.name : '')}"><div class="grid g2"><div><label>Loại</label><select id="sf_kind">${opts([['su_kien', 'Gắn với sự kiện'], ['hop', 'Họp thường kỳ'], ['doi', 'Đội, nhóm việc']], s ? s.kind : '')}</select></div>
     <div><label>Sự kiện</label><select id="sf_e"><option value="">(không)</option>${opts(DB.events.filter(e => e.term === DB.term || (s && e.id === s.eventId)).map(e => [e.id, `${e.code} · ${e.name}`]), s ? s.eventId : '')}</select></div></div>
     <div class="row between" style="margin-top:12px"><label style="margin:0">Thành viên <span class="muted small" id="sf_cnt"></span></label><input id="sf_q" placeholder="Lọc tên, mã TNV, ban" style="max-width:220px" oninput="const q=this.value.toLowerCase();document.querySelectorAll('.sfrow').forEach(r=>r.style.display=r.dataset.k.includes(q)?'':'none')"></div>
     <div class="pick">${cand.map(u => `<label class="chk sfrow" data-k="${esc((u.name + ' ' + (u.code || '') + ' ' + u.ban + ' ' + u.role).toLowerCase())}"><input type="checkbox" class="sfm" value="${u.id}" ${has(u.id) ? 'checked' : ''} ${u.id === owner ? 'disabled' : ''}> ${esc(who(u))} <span class="muted">${u.role} · ${esc(u.ban)}${u.id === owner ? ' · người tạo' : ''}${u.status !== 'active' ? ' · ' + STATUS[u.status][0] : ''}</span></label>`).join('')}</div>
@@ -460,7 +461,7 @@ function spaceForm(id) {
     [{ label: s ? 'Lưu' : 'Tạo', run() {
       if (!v('sf_name')) { toast('Nhập tên'); return false; }
       const members = [owner, ...[...document.querySelectorAll('.sfm:checked')].map(c => c.value).filter(x => x !== owner)];
-      const e = evt(v('sf_e')), base = { name: v('sf_name'), kind: v('sf_kind'), eventId: e ? e.id : '', campaignId: e ? e.campaignId : '' };
+      const e = evt(v('sf_e')), base = { name: v('sf_name'), kind: v('sf_kind'), eventId: e ? e.id : '', campaignId: e ? e.campaignId : s && v('sf_kind') === 'doi' ? s.campaignId : '' };
       if (!s) {
         const ns = Object.assign({ id: nid('s'), creator: ME.id, members, at: Date.now() }, base);
         DB.spaces.unshift(ns); notify(members.filter(x => x !== ME.id), `${who(ME)} đã thêm bạn vào KGBC "${ns.name}"`, 'kgbc/' + ns.id); audit('Tạo KGBC', ns.name + (spaceFlag(ns) ? ' (vi phạm: thiếu Admin/CHT)' : ''));
@@ -481,7 +482,7 @@ function rangeOf() {
   return [f.from ? dayStart(new Date(f.from)) : 0, f.to ? dayStart(new Date(f.to)) + DAY : Infinity];
 }
 const canEditReport = r => r.uid === ME.id || can('report.edit_all');
-function spaceDetail(s) {
+function spaceDetail(s, sub = '', tid) {
   const f = UI.kg, [a, b] = rangeOf();
   const reps = DB.reports.filter(r => r.spaceId === s.id && r.day >= a && r.day < b).sort((x, y) => y.day - x.day || y.at - x.at);
   const submitted = new Set(reps.map(r => r.uid)), members = s.members.filter(id => user(id));
@@ -492,18 +493,19 @@ function spaceDetail(s) {
       ${canEditReport(r) ? `<button class="btn sm" onclick="reportForm('${s.id}','${r.id}')">${icon('edit', 14)} Sửa</button>` : ''}</div><dl>
     ${r.share ? `<dt>Nội dung chia sẻ</dt><dd>${esc(r.share)}</dd>` : ''}<dt>Đã làm</dt><dd>${esc(r.done)}</dd><dt>Kế hoạch tiếp theo</dt><dd>${esc(r.next)}</dd>
     ${r.help || r.tags.length ? `<dt>Cần hỗ trợ</dt><dd>${esc(r.help)} ${r.tags.map(t => tag('@' + uname(t), 'pri')).join(' ')}</dd>` : ''}
-    ${r.files.length ? `<dt>File đính kèm</dt><dd>${r.files.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join('<br>')}</dd>` : ''}</dl></div>`;
+    ${r.files.length ? `<dt>File đính kèm</dt><dd>${fileList(r.files)}</dd>` : ''}</dl></div>`;
   const member = s.members.includes(ME.id);
-  return `<a href="#kgbc">← Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">${icon('edit', 15)} Sửa / thêm người</button>` : ''}${member ? `<button class="btn pri" onclick="reportForm('${s.id}')">${icon('plus', 15)} Thêm ngay</button>` : ''}</div></div>
+  return `<a href="#kgbc">← Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">${icon('edit', 15)} Sửa / thêm người</button>` : ''}${member && !sub ? `<button class="btn pri" onclick="reportForm('${s.id}')">${icon('plus', 15)} Thêm báo cáo ngày</button>` : ''}</div></div>
     ${member ? '' : '<div class="note warn small">Bạn chưa được add vào KGBC này. Super Admin vẫn xem được toàn bộ báo cáo nhưng không nộp báo cáo ở đây; muốn tham gia thì bấm "Sửa / thêm người" để tự add.</div>'}
     <p class="sub">${members.length} thành viên: ${members.map(id => esc(uname(id))).join(', ')}. Tạo bởi ${esc(uname(s.creator))}${s.editedAt ? ` · sửa lần cuối ${fdt(s.editedAt)} bởi ${esc(uname(s.editedBy))}` : ''} ${s.eventId ? '· sự kiện <a href="#events/' + s.eventId + '">' + esc((evt(s.eventId) || {}).name || '') + '</a>' : ''} ${spaceFlag(s) ? tag('Chưa add Admin/CHT', 'bad') : ''}</p>
+    ${spaceTabs(s, sub)}` + (sub === 'tasks' ? spaceTasksHtml(s) : sub === 'files' ? spaceFilesHtml(s) : sub === 't' ? ((t => t ? taskDetail(s, t) : '<p>Không tìm thấy phiếu này.</p>')(DB.tasks.find(x => x.id === tid && x.spaceId === s.id))) : `
     <div class="filters"><select onchange="UI.kg.mode=this.value;render()">${opts([['nguoi', 'Xem theo người'], ['ban', 'Theo phòng ban'], ['role', 'Theo vai trò']], f.mode)}</select>
       <select onchange="UI.kg.range=this.value;render()">${opts([['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['month', 'Tháng này'], ['custom', 'Tùy chọn']], f.range)}</select>
       ${f.range === 'custom' ? `<input type="date" value="${f.from}" onchange="UI.kg.from=this.value;render()"><input type="date" value="${f.to}" onchange="UI.kg.to=this.value;render()">` : ''}</div>
     <div class="grid g2"><div>${Object.entries(groups).map(([g, rs]) => `<h3>${esc(g)} <span class="muted small">(${rs.length})</span></h3>${rs.map(repHtml).join('')}`).join('') || '<p class="muted">Không có báo cáo trong khoảng thời gian này</p>'}</div>
       <div><div class="card"><h2>Tiến độ: ${submitted.size}/${members.length} báo cáo</h2><div class="barbg"><div class="bar" style="width:${submitted.size / Math.max(1, members.length) * 100}%"></div></div>
         <h3>Chưa nộp</h3>${members.filter(id => !submitted.has(id)).map(id => `<div class="small">${esc(uname(id))} <span class="muted">${user(id).role}</span></div>`).join('') || '<p class="small muted">Mọi người đã nộp</p>'}
-        <p class="small muted" style="margin-top:10px">Ngày nghỉ không cần báo cáo. Báo cáo bù cho ngày trước vẫn được ghi nhận kèm thời điểm tạo thật.</p></div></div></div>`;
+        <p class="small muted" style="margin-top:10px">Ngày nghỉ không cần báo cáo. Báo cáo bù cho ngày trước vẫn được ghi nhận kèm thời điểm tạo thật.</p></div></div></div>`);
 }
 function reportForm(sid, rid) {
   const s = DB.spaces.find(x => x.id === sid), r = rid ? DB.reports.find(x => x.id === rid) : null;
@@ -602,9 +604,14 @@ VIEWS.help = {
       ['Đề xuất chi tiêu', 'Tài chính → "Đề xuất thu/chi". Chọn "Đề xuất trước – mua sau" (khuyến khích, cần báo giá) hoặc "Mua khẩn cấp" (nộp minh chứng sau). Có thể gắn phiếu với chiến dịch. Mã phiếu chi dạng EXP-2026-001.'],
       ['Bán hàng', 'Kho & bán hàng → "Tạo đơn hàng" (mã ORD-…). Đơn chờ Ban Hậu cần duyệt; trước khi duyệt bạn tự sửa được, sau khi duyệt thì bấm "Yêu cầu HC sửa". Chưa thu tiền thì ghi nợ; vào "Công nợ TNV" bấm "Báo trả", trả được nhiều lần, TBTC xác nhận từng lần.'],
       ['Chiến dịch và sự kiện', 'Mỗi chiến dịch (CMP-…) có nhiều sự kiện (EVT-…). Bạn đăng ký từng sự kiện, được đăng ký nhiều sự kiện nếu còn chỗ. Đến giờ tập trung, mở sự kiện bấm "Check-in GPS" (phải ở trong 500 m), khi về bấm "Check-out". Không check-in được thì nhờ Ban Nhân sự check-in bù.'],
-      ['Báo cáo công việc', 'Mở KGBC bạn tham gia → "Thêm ngay". Có thể báo bù cho ngày trước (hệ thống ghi lại giờ tạo thật) và sửa báo cáo của mình. Mã báo cáo RPT-….'],
+      ['Báo cáo công việc', 'Mở KGBC bạn tham gia → "Thêm báo cáo ngày". Có thể báo bù cho ngày trước (hệ thống ghi lại giờ tạo thật) và sửa báo cáo của mình. Mã báo cáo RPT-….'],
+      ['Phiếu nộp công việc, kế hoạch', 'Trong KGBC, tab "Phiếu nộp": xem việc được giao, hạn nộp, bấm "Nộp" rồi dán link hoặc đính kèm file nhỏ (tối đa 500 KB). Người phụ trách đánh dấu đạt hoặc yêu cầu sửa. Tab "Tổng hợp link & file" gom mọi link, file của KGBC theo ngày và người nộp.'],
+      ['Đăng ký hoạt động quý', 'Mỗi quý vào "Đăng ký hoạt động quý" để đăng ký. Đăng ký thì đóng quỹ quý (Thành viên và CTV có mức riêng) và được giao KPI; không đăng ký thì quý đó không phải đóng quỹ, vẫn đăng nhập được.'],
+      ['KPI và gây quỹ tập thể', 'Kho & bán hàng → "KPI & gây quỹ tập thể": chỉ tiêu của bạn, đã bán bao nhiêu, còn thiếu bao nhiêu. Tham gia buổi gây quỹ tập thể thì tiền thu được chia đều và trừ vào chỉ tiêu.'],
+      ['Nhà tài trợ', 'Thêm nhà tài trợ bạn đang liên hệ, ghi nhật ký, ghi khoản cam kết hoặc đã nhận. Hiện kim do Ban Tài chính xác nhận; hiện vật quy đổi ra tiền để xếp hạng.'],
+      ['Phiếu bù', 'Khi kho mất, hỏng hàng hoặc tiền bị thiếu, Ban Hậu cần hoặc Ban Tài chính lập phiếu bù. Nếu bạn là người bù thì phiếu hiện ở Kho & bán hàng → Phiếu bù và trong các khoản cần đóng.'],
       ['Khiếu nại', 'Gửi bất kỳ lúc nào, có thể ẩn danh. Gửi cấp Ban để TB/PB xử lý, hoặc vượt cấp lên Ban Thường trực. Trạng thái: Mới tiếp nhận → Đang trao đổi → Đã xác nhận / Từ chối.'],
-      ['Đóng quỹ, tiền tham gia, khoản thu', 'Tài chính → "Đóng quỹ & tiền tham gia". Mỗi quý đóng quỹ thành viên (vào Quỹ chi hội); sự kiện có thu tiền tham gia thì đóng thêm (tiền này chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV); Ban Tài chính có thể tạo khoản thu khác. Đóng xong bấm "Tôi đã đóng", Ban Tài chính kiểm tra rồi xác nhận. Bạn chỉ thấy khoản của mình, không thấy quỹ chung.'],
+      ['Đóng quỹ, tiền tham gia, khoản thu', 'Tài chính → "Đóng quỹ & tiền tham gia". Đăng ký hoạt động quý thì đóng quỹ quý (vào Quỹ chi hội); sự kiện có thu tiền tham gia thì đóng thêm (tiền này chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV); Ban Tài chính có thể tạo khoản thu khác. Đóng xong bấm "Tôi đã đóng", Ban Tài chính kiểm tra rồi xác nhận. Bạn chỉ thấy khoản của mình, không thấy quỹ chung.'],
       ['Quỹ & các túi tiền (Ban Tài chính)', 'Tài chính → "Quỹ & các túi tiền": Quỹ chi hội tách theo nguồn (quỹ TNV đóng, tài trợ, bán hàng, dư chuyển về…), tiền tham gia của TNV theo từng sự kiện, kinh phí từng chương trình, khoản thu giữ riêng. "Chuyển / cấp tiền" ghi rõ từ túi nào sang túi nào. Phiếu thu/chi và sổ quỹ chọn túi tiền.'],
       ['TNV ngoài', 'Ở trang sự kiện, người quản lý đăng ký bấm "Thêm TNV ngoài" (người không có tài khoản). Ban Tài chính bấm "Ghi nhận đã thu" khi họ nộp tiền tham gia.'],
       ['Công nợ', 'Kho & bán hàng → Công nợ → "Chi tiết công nợ của tôi": từng đơn còn nợ, lịch sử trả, các khoản quỹ/phí chưa đóng.'],
@@ -629,6 +636,8 @@ VIEWS.search = {
     const qs = !M('requests') ? [] : DB.requests.filter(r => requestVisible(r) && (has(r.code) || has(r.title)));
     const rs = !M('kgbc') ? [] : DB.reports.filter(r => { const s = DB.spaces.find(x => x.id === r.spaceId); return s && canSeeSpace(s) && (has(r.code) || has(r.title)); });
     const ks = !M('complaints') ? [] : DB.complaints.filter(k => complaintVisible(k) && (has(k.code) || has(k.title)));
+    const sp = !M('sponsors') ? [] : DB.sponsors.filter(s => spVisible(s) && (has(s.code) || has(s.name) || has(s.contact)));
+    const tk = !M('kgbc') ? [] : DB.tasks.filter(t => { const s = DB.spaces.find(x => x.id === t.spaceId); return s && canSeeSpace(s) && (has(t.code) || has(t.title)); });
     const block = (t, arr, f) => `<div class="card"><h2>${t} (${arr.length})</h2>${arr.map(f).join('') || '<p class="muted small">Không có kết quả</p>'}</div>`;
     return `<h1>Kết quả tìm kiếm: "${esc(q)}"</h1><div class="grid g2">
       ${M('members') ? block('Thành viên', us, u => `<div class="row" style="margin:6px 0">${ava(u)}<a onclick="memberDetail('${u.id}')">${esc(u.name)}</a><span class="small muted">${u.role} · ${esc(u.ban)}</span></div>`) : ''}
@@ -638,6 +647,8 @@ VIEWS.search = {
       ${block('Chiến dịch', cs, c => `<div class="sr"><a href="#campaigns/${c.id}">${c.code}</a> · ${esc(c.name)}</div>`)}
       ${block('Sự kiện', es, e => `<div class="sr"><a href="#events/${e.id}">${e.code}</a> · ${esc(e.name)} · ${fd(e.start)}</div>`)}
       ${block('Báo cáo', rs, r => `<div class="sr"><a href="#kgbc/${r.spaceId}">${r.code}</a> · ${esc(r.title)} · ${esc(uname(r.uid))}</div>`)}
+      ${block('Nhà tài trợ', sp, s => `<div class="sr"><a href="#sponsors/${s.id}">${s.code}</a> · ${esc(s.name)}</div>`)}
+      ${block('Phiếu nộp', tk, t => `<div class="sr"><a href="#kgbc/${t.spaceId}/t/${t.id}">${t.code}</a> · ${esc(t.title)}</div>`)}
       ${block('Khiếu nại', ks, k => `<div class="sr"><a href="#complaints/${k.id}">${k.code}</a> · ${esc(k.title)}</div>`)}</div>`;
   }
 };

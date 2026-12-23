@@ -35,6 +35,8 @@ function seed() {
     U('u20', 'Đinh Thảo Vy', 'vy@tnv.vn', 'TNV', 'Ban Tài chính', { hometown: 'Hà Nội' })
   ];
 
+  // CTV thấp hơn Thành viên một bậc, không giữ chức vụ
+  users.forEach(u => { if (u.role !== 'SA') u.level = ['u12', 'u17', 'u19'].includes(u.id) ? 'CTV' : 'TV'; });
   users.forEach((u, i) => u.code = 'TNV-' + String(i + 1).padStart(3, '0'));
   // Quyền cấp thêm / loại trừ cho từng người (TB/PB cấp trong ban mình; Admin cấp tự do)
   const overrides = [
@@ -68,12 +70,29 @@ function seed() {
     O('o4', 4, 'u17', 'Cô Mận', 'Ngõ 165 Xuân Thủy', [{ pid: 'p2', qty: 1, price: 50000, cost: 30000, alloc: [{ lot: 'l2', qty: 1 }] }],
       { approval: 'tra_lai', returnNote: 'Địa chỉ thiếu số nhà, bạn sửa lại giúp.', returnedBy: 'u8', at: now - 0.5 * D })
   ];
+  // Đơn đã giao xong, đã thu tiền (doanh số KPI đợt 1) + một đơn mới duyệt + đơn của buổi gây quỹ tập thể
+  const DONE = (uid, at) => ({ paid: true, status: 'da_giao', approval: 'da_duyet', approvedBy: 'u8', approvedAt: at + H, campaignId: 'c2', at,
+    deliv: [{ act: 'dong_goi', uid: 'u8', at: at + 5 * H, note: '' }, { act: 'tnv_nhan', uid, at: at + 8 * H, note: '' }, { act: 'xac_nhan', uid: 'u8', at: at + 9 * H, note: '' }, { act: 'giao_khach', uid, at: at + D, note: '' }] });
+  const AO = q => ({ pid: 'p1', qty: q, price: 120000, cost: 80000 * q, alloc: [{ lot: 'l1', qty: q }] }), HH = q => ({ pid: 'p3', qty: q, price: 20000, cost: 8000 * q, alloc: [{ lot: 'l3', qty: q }] });
+  orders.push(
+    O('o5', 5, 'u14', 'Chị Thảo', '25 Dương Quảng Hàm', [AO(2)], DONE('u14', now - 8 * D)),
+    O('o6', 6, 'u15', 'CLB Sách', 'ĐH Thương mại', [HH(10)], DONE('u15', now - 9 * D)),
+    O('o7', 7, 'u20', 'Bạn Nhi', '144 Xuân Thủy', [AO(1), HH(2)], DONE('u20', now - 7 * D)),
+    O('o8', 8, 'u17', 'Anh Dũng', 'Hồ Tùng Mậu', [HH(5)], { approval: 'da_duyet', approvedBy: 'u8', approvedAt: now - 1.5 * D, campaignId: 'c2', at: now - 2 * D }),
+    O('o9', 9, 'u8', 'Buổi gây quỹ: Bán hàng phố đi bộ', 'Phố đi bộ Hồ Gươm', [AO(3), HH(8)], { sessionId: 'ss1', paid: true, status: 'da_giao', approval: 'da_duyet', campaignId: 'c2', at: t0 - 2 * D + 9 * H,
+      wf: { docType: 'order', name: 'Buổi gây quỹ tập thể', version: 1, steps: [], cur: 0, round: 1, state: 'approved', log: [{ sys: 'gui', uid: 'u8', at: t0 - 2 * D + 18 * H, note: 'Ghi từ buổi gây quỹ tập thể' }] } }));
+  // Phiếu bù: mất hàng (đã duyệt, chờ nộp tiền) và thiếu tiền (chờ duyệt)
+  const comps = [
+    { id: 'bu1', code: C('BU', 1), kind: 'hang', pid: 'p3', qty: 3, pot: '', amount: 0, method: '', payer: 'nguoi_tien', uid: 'u11', payPot: '', pay: 24000, cost: 24000, alloc: [{ lot: 'l3', qty: 3 }], reason: 'Kiểm kho cuối tuần thiếu 3 huy hiệu', by: 'u8', at: now - 2 * D, okBy: 'u4', okAt: now - 1.5 * D, status: 'cho_bu', term: String(Y) },
+    { id: 'bu2', code: C('BU', 2), kind: 'tien', pid: '', qty: 0, pot: 'quy:tnv', amount: 50000, method: 'tien_mat', payer: 'tui', uid: '', payPot: 'quy:dau_ky', pay: 50000, reason: 'Đếm tiền mặt cuối buổi thu quỹ thiếu 50.000đ', by: 'u4', at: now - 6 * H, status: 'cho_duyet', term: String(Y) }
+  ];
   // Tồn kho mỗi lô = số nhập − số đã giữ/xuất cho các đơn (để sổ kho khớp)
-  lots.forEach(l => l.remaining = l.qty - orders.flatMap(o => o.items.flatMap(i => i.alloc || [])).filter(a => a.lot === l.id).reduce((s, a) => s + a.qty, 0));
+  lots.forEach(l => l.remaining = l.qty - orders.flatMap(o => o.items.flatMap(i => i.alloc || [])).concat(comps.flatMap(c => c.alloc || [])).filter(a => a.lot === l.id).reduce((s, a) => s + a.qty, 0));
   const debts = [
     { id: 'd1', uid: 'u11', orderId: 'o2', amount: 360000, payments: [{ id: 'dp1', amount: 200000, at: now - 2 * D, status: 'xac_nhan', confirmedBy: 'u4', confirmedAt: now - 2 * D }] },
     { id: 'd2', uid: 'u10', orderId: 'o3', amount: 100000, payments: [{ id: 'dp2', amount: 50000, at: now - 3 * H, status: 'cho' }] },
-    { id: 'd3', uid: 'u17', orderId: 'o4', amount: 50000, payments: [] }
+    { id: 'd3', uid: 'u17', orderId: 'o4', amount: 50000, payments: [] },
+    { id: 'd4', uid: 'u17', orderId: 'o8', amount: 100000, payments: [] }
   ];
 
   const V = (id, code, type, amount, reason, ban, creator, status, extra) => Object.assign({ id, code, type, amount, reason, proof: '', ban, creator, flow: 'truoc', at: now - 2 * D, X: 500000, Y: 2000000, status, term: String(Y), source: type === 'thu' ? 'khac' : '', campaignId: '', eventId: '' }, extra);
@@ -114,6 +133,7 @@ function seed() {
   };
   vouchers.forEach(x => { x.wf = vwf[x.id]; });
   orders.forEach(o => {
+    if (o.sessionId) return;
     const sent = SENT(W4, o.seller, o.at);
     if (o.approval === 'da_duyet') o.wf = WS(W4, 1, 2, 'approved', [sent, LG(W4, 0, 1, o.approvedBy, 'duyet', o.approvedAt)], o.approvedAt);
     else if (o.approval === 'tra_lai') o.wf = WS(W4, 0, 1, 'returned', [sent, LG(W4, 0, 1, o.returnedBy, 'tu_choi', o.at + H, { note: o.returnNote })], o.at);
@@ -144,7 +164,7 @@ function seed() {
   // ----- Quỹ thành viên theo quý: TNV báo đã đóng, Ban Tài chính kiểm tra rồi xác nhận -----
   const qEnd = q => new Date(Y, q * 3, 1).getTime() - 1, curQ = Math.floor(new Date().getMonth() / 3) + 1;
   const dues = []; let dn = 0;
-  const DU = (uid, q, status, at, extra = {}) => dues.push(Object.assign({ id: 'du' + (++dn), code: C('QUY', dn), uid, quarter: `${Y}-Q${q}`, amount: 100000, method: 'chuyen_khoan', note: '', proof: '', status, at, confirmedBy: status === 'cho' ? '' : 'u4', confirmedAt: status === 'cho' ? 0 : at + H }, extra));
+  const DU = (uid, q, status, at, extra = {}) => dues.push(Object.assign({ id: 'du' + (++dn), code: C('QUY', dn), uid, quarter: `${Y}-Q${q}`, amount: (users.find(u => u.id === uid) || {}).level === 'CTV' ? 50000 : 100000, method: 'chuyen_khoan', note: '', proof: '', status, at, confirmedBy: status === 'cho' ? '' : 'u4', confirmedAt: status === 'cho' ? 0 : at + H }, extra));
   users.filter(u => u.role !== 'SA' && u.status === 'active').forEach(u => {
     for (let q = 1; q < curQ; q++) if (u.joined <= qEnd(q) && !(u.id === 'u12')) DU(u.id, q, 'xac_nhan', qEnd(q) - 20 * D);
   });
@@ -152,6 +172,13 @@ function seed() {
   DU('u10', curQ, 'cho', now - 6 * H, { method: 'tien_mat', note: 'Đã nộp tiền mặt cho chị Châu ở buổi họp' });
   DU('u14', curQ, 'cho', now - 1 * D, { proof: 'https://drive.example/ck-son.png' });
   DU('u17', curQ, 'tu_choi', now - 2 * D, { confirmedBy: 'u4', rejectNote: 'Chưa thấy tiền về tài khoản, em kiểm tra lại giúp chị' });
+  // ----- Đăng ký hoạt động quý: chỉ ai đăng ký mới phải đóng quỹ quý đó -----
+  const QK = q => `${Y}-Q${q}`, qrounds = [], qregs = [];
+  for (let q = 1; q <= curQ; q++) qrounds.push({ id: 'qd' + q, quarter: QK(q), TV: 100000, CTV: 50000, deadline: q === curQ ? t0 + 6 * D - 1 : new Date(Y, q * 3 - 3, 21).getTime() - 1, note: q === curQ ? 'Đăng ký xong nhớ đóng quỹ quý nhé' : '', status: q === curQ ? 'open' : 'closed', creator: 'u5', at: q === curQ ? now - 12 * D : new Date(Y, q * 3 - 3, 5).getTime() });
+  const QR = (uid, q, status, at, extra = {}) => { const l = users.find(u => u.id === uid).level; qregs.push(Object.assign({ id: 'qr' + (qregs.length + 1), uid, quarter: QK(q), status, at, late: false, by: uid }, status === 'dk' ? { amount: l === 'CTV' ? 50000 : 100000, level: l } : {}, extra)); };
+  dues.filter(d => d.quarter !== QK(curQ)).forEach(d => QR(d.uid, Number(d.quarter.slice(-1)), 'dk', new Date(Y, Number(d.quarter.slice(-1)) * 3 - 3, 10).getTime()));
+  users.filter(u => u.role !== 'SA' && u.status === 'active' && !['u12', 'u16', 'u19'].includes(u.id)).forEach(u => QR(u.id, curQ, 'dk', now - 11 * D));
+  QR('u16', curQ, 'nghi', now - 9 * D, { reason: 'Đi thực tập ở Đà Nẵng' });
   const duesConfirmed = dues.filter(d => d.status === 'xac_nhan').reduce((a, d) => a + d.amount, 0);
 
   const E = (id, at, type, amount, method, desc, ref, status, extra = {}) => Object.assign({ id, at, type, amount, method, desc, ref, status, source: '', campaignId: '', eventId: '' }, extra);
@@ -159,11 +186,17 @@ function seed() {
     opening: { cash: 2000000, bank: 8000000 },
     entries: [
       E('e1', now - 8 * D, 'thu', 3000000, 'ngan_hang', C('INC', 1) + ' Nhà tài trợ', 'v5', 'xac_nhan', { source: 'tai_tro', campaignId: 'c2' }),
-      E('e2', now - 7 * D, 'thu', 1500000, 'tien_mat', C('INC', 2) + ' TNV đóng quỹ', 'v7', 'xac_nhan', { source: 'tnv', campaignId: 'c2' }),
+      E('e2', now - 7 * D, 'thu', 1500000, 'tien_mat', C('INC', 2) + ' Thu bán vé đêm nhạc', 'v7', 'xac_nhan', { source: 'khac', campaignId: 'c2' }),
       E('e3', now - 6 * D, 'chi', 350000, 'tien_mat', C('EXP', 1) + ' In băng rôn', 'v1', 'xac_nhan', { campaignId: 'c1' }),
       E('e4', now - 5 * D, 'thu', 306000, 'tien_mat', C('ORD', 1) + ' bán combo', 'o1', 'cho', { source: 'ban_hang', campaignId: 'c2' }),
       E('e5', now - 2 * D, 'thu', 200000, 'tien_mat', C('ORD', 2) + ' Đỗ Phương Oanh trả nợ lần 1', 'dp1', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
-      E('e6', now - 10 * D, 'thu', duesConfirmed, 'ngan_hang', 'Quỹ thành viên đã xác nhận từ đầu năm (tổng hợp)', '', 'xac_nhan', { source: 'tnv' })
+      E('e6', now - 10 * D, 'thu', duesConfirmed, 'ngan_hang', 'Quỹ thành viên đã xác nhận từ đầu năm (tổng hợp)', '', 'xac_nhan', { source: 'tnv' }),
+      E('e7', now - 30 * D, 'chi', 4920000, 'ngan_hang', 'Nhập lô hàng đầu mùa: áo, mũ, huy hiệu', '', 'xac_nhan', { pot: 'quy:ban_hang' }),
+      E('e8', now - 7.5 * D, 'thu', 240000, 'tien_mat', C('ORD', 5) + ' bán áo', 'o5', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
+      E('e9', now - 8.5 * D, 'thu', 200000, 'ngan_hang', C('ORD', 6) + ' bán huy hiệu', 'o6', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
+      E('e10', now - 6.5 * D, 'thu', 160000, 'tien_mat', C('ORD', 7) + ' bán áo, huy hiệu', 'o7', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2' }),
+      E('e11', now - 1.5 * D, 'thu', 520000, 'tien_mat', C('ORD', 9) + ' bán tại buổi gây quỹ: Bán hàng phố đi bộ', 'o9', 'xac_nhan', { source: 'ban_hang', campaignId: 'c2', eventId: 'e7', pot: 'ct:c2' }),
+      E('e12', now - 1.5 * D, 'thu', 230000, 'tien_mat', C('GQ', 1) + ' tiền thu khác: Bán hàng phố đi bộ', 'ss:ss1', 'xac_nhan', { source: 'gay_quy', campaignId: 'c2', eventId: 'e7', pot: 'ct:c2' })
     ]
   };
 
@@ -192,15 +225,46 @@ function seed() {
       questions: [Q('q1', 'Bạn đã từng hiến máu chưa?', 'yesno'), Q('q2', 'Ca có thể hỗ trợ', 'multi', ['Sáng', 'Chiều'])],
       regs: [{ uid: 'u7', at: now - 1 * D, late: false, answers: { q1: 'Có', q2: ['Sáng'] } }, { uid: 'u6', at: now - 0.5 * D, late: false, answers: { q1: 'Không', q2: ['Sáng', 'Chiều'] } }] }),
     Ev('e4', 4, 'c2', 'Ngày hội bán hàng gây quỹ', { start: t0 + 10 * D + 8 * H, end: t0 + 10 * D + 17 * H, deadline: t0 + 8 * D, ciStart: t0 + 10 * D + 7.5 * H, ciEnd: t0 + 10 * D + 10 * H, location: 'Sân trường ĐH Sư phạm', lat: 21.0370, lng: 105.7830, creator: 'u3',
-      description: 'Bán áo, mũ, combo gây quỹ. Mỗi TNV đăng ký ca bán.', questions: [Q('q1', 'Ca bán', 'choice', ['Sáng', 'Chiều', 'Cả ngày'])] }),
+      fundraise: true, description: 'Bán áo, mũ, combo gây quỹ. Mỗi TNV đăng ký ca bán.', questions: [Q('q1', 'Ca bán', 'choice', ['Sáng', 'Chiều', 'Cả ngày'])] }),
     Ev('e5', 5, 'c2', 'Dọn rác hồ Nghĩa Đô', { start: t0 - 5 * D + 7 * H, end: t0 - 5 * D + 11 * H, deadline: t0 - 7 * D, ciStart: t0 - 5 * D + 6.5 * H, ciEnd: t0 - 5 * D + 8 * H, location: 'Công viên Nghĩa Đô', lat: 21.0450, lng: 105.7990, creator: 'u3',
       description: 'Sự kiện đã qua 5 ngày mà chưa ai bấm "Kết thúc": hệ thống sẽ tự chuyển sang **đã kết thúc**.',
       regs: [{ uid: 'u10', at: now - 9 * D, late: false, answers: {} }, { uid: 'u17', at: now - 8 * D, late: false, answers: {} }],
       att: [{ uid: 'u10', inAt: t0 - 5 * D + 6.9 * H, inLat: 21.0451, inLng: 105.7991, outAt: t0 - 5 * D + 11.1 * H, outLat: 21.0452, outLng: 105.7989 },
         { uid: 'u17', inAt: t0 - 5 * D + 7.6 * H, manual: true, by: 'u5', note: 'Điện thoại hết pin, TBNS điểm danh bù' }] }),
     Ev('e6', 1, 'c3', 'Đêm hội trăng rằm', { code: C('EVT', 1, Y - 1), start: now - 90 * D, end: now - 90 * D + 5 * H, deadline: now - 95 * D, ciStart: now - 90 * D, ciEnd: now - 90 * D + 5 * H, location: 'Làng trẻ SOS', lat: 21.02, lng: 105.8, status: 'completed', completedAt: now - 88 * D, completedBy: 'u2', term: String(Y - 1),
-      regs: [{ uid: 'u10', at: now - 96 * D, late: false }, { uid: 'u11', at: now - 96 * D, late: false }], att: [{ uid: 'u10', inAt: now - 90 * D, inLat: 21.02, inLng: 105.8 }, { uid: 'u11', inAt: now - 90 * D, inLat: 21.02, inLng: 105.8 }] })
+      regs: [{ uid: 'u10', at: now - 96 * D, late: false }, { uid: 'u11', at: now - 96 * D, late: false }], att: [{ uid: 'u10', inAt: now - 90 * D, inLat: 21.02, inLng: 105.8 }, { uid: 'u11', inAt: now - 90 * D, inLat: 21.02, inLng: 105.8 }] }),
+    Ev('e7', 6, 'c2', 'Bán hàng phố đi bộ', { start: t0 - 2 * D + 9 * H, end: t0 - 2 * D + 17 * H, deadline: t0 - 3 * D, ciStart: t0 - 2 * D + 8.5 * H, ciEnd: t0 - 2 * D + 11 * H, location: 'Phố đi bộ Hồ Gươm', lat: 21.0287, lng: 105.8523, creator: 'u3', fundraise: true, status: 'completed', completedAt: t0 - 2 * D + 17.5 * H, completedBy: 'u3',
+      description: 'Buổi gây quỹ tập thể: bán áo, huy hiệu và hát quyên góp. Tiền thu được chia đều, trừ vào KPI của người tham gia.',
+      regs: ['u10', 'u11', 'u14', 'u17', 'u20'].map((uid, i) => ({ uid, at: now - (5 - i * 0.2) * D, late: false, answers: {} })),
+      att: ['u10', 'u11', 'u14', 'u20'].map(uid => ({ uid, inAt: t0 - 2 * D + 9 * H, inLat: 21.0288, inLng: 105.8524, outAt: t0 - 2 * D + 17 * H, outLat: 21.0288, outLng: 105.8524 })) })
   ];
+  // ----- KPI bán hàng theo đợt và buổi gây quỹ tập thể -----
+  const sellers = ['u6', 'u7', 'u9', 'u10', 'u11', 'u14', 'u15', 'u17', 'u18', 'u20'], TG = (n, x = {}) => Object.assign(Object.fromEntries(sellers.map(id => [id, n])), x);
+  const kpis = [
+    { id: 'kp1', code: C('KPI', 1), campaignId: 'c2', name: 'Đợt 1', from: t0 - 13 * D, to: t0 - 4 * D - 1, base: 200000, uids: sellers, targets: TG(200000), creator: 'u4', at: now - 13 * D, term: String(Y) },
+    { id: 'kp2', code: C('KPI', 2), campaignId: 'c2', name: 'Đợt 2', from: t0 - 4 * D, to: t0 + 14 * D - 1, base: 300000, uids: sellers, targets: TG(300000, { u10: 280000 }), creator: 'u4', at: now - 4 * D, term: String(Y) }
+  ];
+  const sessions = [
+    { id: 'ss1', code: C('GQ', 1), eventId: 'e7', campaignId: 'c2', kpiId: 'kp2', name: 'Bán hàng phố đi bộ', type: 'truc_tiep', other: 230000, method: 'tien_mat', at: t0 - 2 * D + 9 * H, creator: 'u8', term: String(Y),
+      people: ['u10', 'u11', 'u14', 'u17', 'u20'].map(uid => uid === 'u17' ? { uid, adj: 70000, note: 'Chỉ tham gia nửa buổi' } : { uid, adj: null }), log: [{ at: now - 1.4 * D, uid: 'u4', text: 'Kiều Đức Long (TNV-017): 70.000đ (Chỉ tham gia nửa buổi)' }] }
+  ];
+  // ----- Nhà tài trợ (tên và số liên hệ đều là mẫu) -----
+  const SP = (id, n, name, type, contact, status, owner, teamId, note, log) => ({ id, code: C('NTT', n), name, type, contact, phone: '0900 000 00' + n, email: '', address: 'Hà Nội', status, teamId, owner, note, creator: 'u3', at: now - 15 * D, log: log.map(([d, uid, text]) => ({ at: now - d * D, uid, text })) });
+  const sponsors = [
+    SP('sp1', 1, 'Công ty Nắng Mai (mẫu)', 'doanh_nghiep', 'Chị Ngân, phòng truyền thông', 'da_tai_tro', 'u3', '', 'Muốn có logo trên băng rôn', [[15, 'u3', 'Thêm vào danh sách'], [8, 'u4', 'Đã nhận hiện kim 3.000.000đ']]),
+    SP('sp2', 2, 'Nhà sách Bút Chì (mẫu)', 'doanh_nghiep', 'Anh Lâm', 'da_tai_tro', 'u15', 'tm1', '', [[12, 'u15', 'Đã gửi hồ sơ xin tài trợ'], [5, 'u8', 'Đã nhận hiện vật 1.200.000đ']]),
+    SP('sp3', 3, 'Quán cà phê Góc Nhỏ (mẫu)', 'doanh_nghiep', 'Chị Vân, chủ quán', 'cam_ket', 'u10', 'tm1', 'Chuyển tiền sau ngày 25', [[6, 'u10', 'Gặp trực tiếp, đồng ý hỗ trợ'], [3, 'u10', 'Cam kết hiện kim 1.000.000đ']]),
+    SP('sp4', 4, 'Anh Minh, cựu thành viên (mẫu)', 'ca_nhan', 'Anh Minh', 'cam_ket', 'u17', 'tm1', '', [[4, 'u17', 'Hỗ trợ 100 chai nước cho ngày hội']]),
+    SP('sp5', 5, 'Hội sinh viên Hà Nam (mẫu)', 'to_chuc', '', 'tiem_nang', 'u20', 'tm1', 'Chưa có người liên hệ', [[2, 'u20', 'Thêm vào danh sách']])
+  ];
+  const GF = (id, n, sponsorId, teamId, kind, amount, desc, status, by, d, extra = {}) => Object.assign({ id, code: C('TT', n), sponsorId, teamId, kind, amount, desc, campaignId: 'c2', proof: '', date: now - d * D, status, by, at: now - d * D, term: String(Y) }, extra);
+  const gifts = [
+    GF('gf1', 1, 'sp1', '', 'hien_kim', 3000000, `Chuyển khoản, phiếu thu ${C('INC', 1)}`, 'da_nhan', 'u3', 8, { okBy: 'u4', okAt: now - 8 * D }),
+    GF('gf2', 2, 'sp2', 'tm1', 'hien_vat', 1200000, '100 quyển vở, 100 bút', 'da_nhan', 'u15', 5, { okBy: 'u8', okAt: now - 5 * D }),
+    GF('gf3', 3, 'sp3', 'tm1', 'hien_kim', 1000000, 'Tiền mặt, hẹn sau ngày 25', 'cam_ket', 'u10', 3),
+    GF('gf4', 4, 'sp4', 'tm1', 'hien_vat', 500000, '100 chai nước', 'cho', 'u17', 1)
+  ];
+  const teams = [{ id: 'tm1', name: 'Tài trợ Tháng 12 nhân ái', campaignId: 'c2', goal: 5000000, deadline: t0 + 15 * D - 1, leader: 'u15', members: ['u15', 'u10', 'u17', 'u20'], note: 'Mỗi bạn liên hệ ít nhất 2 nơi. Ghi nhật ký sau mỗi lần gọi để không liên hệ trùng.', creator: 'u3', at: now - 14 * D, spaceId: 's3' }];
   // Phí tham gia do người tạo sự kiện đặt; TNV đóng rồi báo, Ban Tài chính xác nhận
   events[0].fee = 50000; events[1].fee = 30000;
   const fn0 = dn;
@@ -216,7 +280,8 @@ function seed() {
   ledger.entries.unshift(E('e_tg1', now - 1 * D, 'chi', 60000, 'tien_mat', 'Mua nước, bánh mì cho TNV ngày 1', '', 'xac_nhan', { campaignId: 'c1', eventId: 'e1', pot: 'tg:e1' }));
   // Chuyển / cấp tiền giữa các túi: luôn ghi rõ từ đâu sang đâu
   const transfers = [
-    { id: 'tf1', code: C('CQ', 1), from: 'quy:dau_ky', to: 'ct:c1', amount: 1000000, note: 'Quỹ cấp kinh phí ban đầu cho Mùa đông ấm', uid: 'u4', at: now - 7 * D }
+    { id: 'tf1', code: C('CQ', 1), from: 'quy:dau_ky', to: 'ct:c1', amount: 1000000, note: 'Quỹ cấp kinh phí ban đầu cho Mùa đông ấm', uid: 'u4', at: now - 7 * D },
+    { id: 'tf2', code: C('CQ', 2), from: 'quy:dau_ky', to: 'quy:ban_hang', amount: 5000000, note: 'Ứng vốn nhập hàng đầu mùa', uid: 'u4', at: now - 31 * D }
   ];
   // Khoản thu khác do Ban Tài chính tạo: giữ riêng hoặc cộng vào quỹ
   const collections = [
@@ -232,7 +297,20 @@ function seed() {
 
   const spaces = [
     { id: 's1', name: 'Báo cáo hằng ngày – Sửa đường Yên Bài', eventId: 'e1', campaignId: 'c1', kind: 'su_kien', creator: 'u8', members: ['u8', 'u9', 'u11', 'u12', 'u2', 'u1'], at: now - 6 * D },
-    { id: 's2', name: 'Họp tuần Ban Truyền thông', eventId: '', campaignId: '', kind: 'hop', creator: 'u6', members: ['u6', 'u7', 'u10', 'u13'], at: now - 10 * D }
+    { id: 's2', name: 'Họp tuần Ban Truyền thông', eventId: '', campaignId: '', kind: 'hop', creator: 'u6', members: ['u6', 'u7', 'u10', 'u13'], at: now - 10 * D },
+    { id: 's3', name: 'Đội tìm tài trợ: Tài trợ Tháng 12 nhân ái', eventId: '', campaignId: 'c2', kind: 'doi', creator: 'u3', members: ['u3', 'u2', 'u15', 'u10', 'u17', 'u20'], at: now - 14 * D }
+  ];
+  // ----- Phiếu nộp công việc (CV) / kế hoạch (KH) trong KGBC -----
+  const TK = (id, code, spaceId, type, title, desc, deadline, uids, creator, d, files = []) => ({ id, code, spaceId, type, title, desc, deadline, uids, files, creator, at: now - d * D, status: 'open', term: String(Y) });
+  const tasks = [
+    TK('tk1', C('CV', 1), 's1', 'cv', 'Ảnh và danh sách đồ đã phát', 'Mỗi người nộp ảnh khu vực mình phụ trách và số lượng đồ đã phát.', t0 + D + 21 * H, ['u9', 'u11', 'u12'], 'u8', 2),
+    TK('tk2', C('KH', 1), 's2', 'kh', 'Kế hoạch bài đăng tuần này', 'Nêu chủ đề, người viết, ngày đăng.', t0 - D + 21 * H, ['u7', 'u10'], 'u6', 5, [{ name: 'Mẫu kế hoạch', url: 'https://drive.example/mau-ke-hoach.docx' }]),
+    TK('tk3', C('KH', 2), 's3', 'kh', 'Danh sách nơi dự kiến xin tài trợ', 'Tối thiểu 2 nơi mỗi bạn, ghi rõ người liên hệ.', t0 + 3 * D + 21 * H, ['u10', 'u17', 'u20'], 'u15', 3)
+  ];
+  const subs = [
+    { id: 'sb1', taskId: 'tk1', uid: 'u9', note: 'Đã phát 30 thùng nước, 25 áo.', files: [{ name: 'Ảnh khu lều', url: 'https://drive.example/anh-khu-leu' }], at: now - 5 * H, status: 'cho', review: null },
+    { id: 'sb2', taskId: 'tk2', uid: 'u7', note: '3 bài: thứ 3, thứ 5, chủ nhật.', files: [{ name: 'Kế hoạch bài đăng', url: 'https://docs.example/ke-hoach-bai-dang' }], at: now - 2 * D, status: 'dat', review: { by: 'u6', at: now - 1.8 * D, note: '' } },
+    { id: 'sb3', taskId: 'tk3', uid: 'u20', note: 'Hội sinh viên Hà Nam.', files: [], at: now - 1 * D, status: 'sua', review: { by: 'u15', at: now - 0.8 * D, note: 'Thêm 1 nơi nữa và người liên hệ' } }
   ];
   const R = (id, n, spaceId, uid, day, at, title, done, next, extra = {}) => Object.assign({ id, code: C('RPT', n), spaceId, uid, day, at, title, share: '', done, next, help: '', tags: [], files: [], term: String(Y) }, extra);
   const reports = [
@@ -256,7 +334,14 @@ function seed() {
     { id: 'n5', uid: 'u10', text: `Khiếu nại ${C('CPL', 1)} có phản hồi mới`, link: 'complaints/k1', read: false, at: now - 2 * D },
     { id: 'n6', uid: 'u8', text: `Đơn ${C('ORD', 3)} của Ngô Đức Nam chờ duyệt`, link: 'shop/orders', read: false, at: now - 1 * D },
     { id: 'n7', uid: 'u17', text: `Đơn ${C('ORD', 4)} bị trả lại để sửa: Địa chỉ thiếu số nhà`, link: 'shop/orders', read: false, at: now - 0.5 * D },
-    { id: 'n8', uid: 'u4', text: 'Ngô Đức Nam báo đã trả 50.000đ tiền hàng, cần xác nhận', link: 'shop/debts', read: false, at: now - 3 * H }
+    { id: 'n8', uid: 'u4', text: 'Ngô Đức Nam báo đã trả 50.000đ tiền hàng, cần xác nhận', link: 'shop/debts', read: false, at: now - 3 * H },
+    { id: 'n9', uid: 'u12', text: `Mở đăng ký hoạt động Quý ${curQ}/${Y}: quỹ 50.000đ`, link: 'quarter', read: false, at: now - 2 * D },
+    { id: 'n10', uid: 'u19', text: `Mở đăng ký hoạt động Quý ${curQ}/${Y}: quỹ 50.000đ`, link: 'quarter', read: false, at: now - 12 * D },
+    { id: 'n11', uid: 'u10', text: 'Gây quỹ tập thể "Bán hàng phố đi bộ": bạn được trừ 170.000đ vào KPI Đợt 2', link: 'shop/s/ss1', read: false, at: now - 1.4 * D },
+    { id: 'n12', uid: 'u2', text: `Phiếu bù ${C('BU', 2)} (50.000đ) chờ duyệt`, link: 'shop/bu', read: false, at: now - 6 * H },
+    { id: 'n13', uid: 'u11', text: `Bạn cần bù 24.000đ theo phiếu ${C('BU', 1)}: Kiểm kho cuối tuần thiếu 3 huy hiệu`, link: 'shop/bu', read: false, at: now - 1.5 * D },
+    { id: 'n14', uid: 'u3', text: `Tài trợ ${C('TT', 4)} từ "Anh Minh, cựu thành viên (mẫu)" (500.000đ) chờ xác nhận`, link: 'sponsors/gifts', read: false, at: now - 1 * D },
+    { id: 'n15', uid: 'u20', text: 'Bài nộp "Danh sách nơi dự kiến xin tài trợ" cần sửa: Thêm 1 nơi nữa và người liên hệ', link: 'kgbc/s3/t/tk3', read: false, at: now - 0.8 * D }
   ];
 
   const delegations = [
@@ -283,11 +368,12 @@ function seed() {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
   return {
-    v: 9, term: String(Y), terms: [{ name: String(Y - 1), ended: true, endedAt: now - 120 * D }, { name: String(Y), ended: false }], hideOld: false,
+    v: 10, term: String(Y), terms: [{ name: String(Y - 1), ended: true, endedAt: now - 120 * D }, { name: String(Y), ended: false }], hideOld: false,
     settings: { orgName: 'Cánh Cụt Cầu Giấy', logo: '' },
-    config: { X: 500000, Y: 2000000, dues: 100000, qr: demoQr(), bank: { name: 'MB Bank (tài khoản mẫu)', acc: '0000 1234 5678', holder: 'CHI HOI CANH CUT CAU GIAY' } }, rolePerms: JSON.parse(JSON.stringify(ROLE_DEFAULTS)), banPerms: JSON.parse(JSON.stringify(BAN_DEFAULTS)), modOff: {}, waves: [], transfers, collections, overrides,
+    config: { X: 500000, Y: 2000000, dues: 100000, duesCTV: 50000, ranks: [{ name: 'Đồng', min: 500000 }, { name: 'Bạc', min: 2000000 }, { name: 'Vàng', min: 5000000 }, { name: 'Kim cương', min: 10000000 }], qr: demoQr(), bank: { name: 'MB Bank (tài khoản mẫu)', acc: '0000 1234 5678', holder: 'CHI HOI CANH CUT CAU GIAY' } }, rolePerms: JSON.parse(JSON.stringify(ROLE_DEFAULTS)), banPerms: JSON.parse(JSON.stringify(BAN_DEFAULTS)), modOff: {}, waves: [], transfers, collections, overrides,
     users, delegations, audit, errors: [], vouchers, ledger, reconciles: [],
     products, lots, orders, debts, campaigns, events, spaces, reports, complaints, notifs, mailbox: [],
-    workflows, docTypes, requests, dues
+    workflows, docTypes, requests, dues,
+    qrounds, qregs, kpis, sessions, comps, sponsors, gifts, teams, tasks, subs
   };
 }
