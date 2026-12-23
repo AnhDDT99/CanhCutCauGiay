@@ -155,7 +155,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
   - Bàn giao: một trong hai bên bấm trước ("Tôi đã nhận hàng" phía TNV, "Đã giao hàng cho TNV" phía Hậu cần), bên còn lại **Xác nhận** (nút to) hoặc **Từ chối** (chữ nhỏ, bắt buộc lý do). Người bấm trước được "Rút lại" khi bên kia chưa trả lời.
   - Bên TNV là người bán; bên Hậu cần là người có quyền duyệt đơn / quản lý kho **và không phải người bán** → không ai tự xác nhận cả hai phía.
   - Từ chối → *Chưa thống nhất* (có thể sai sót hoặc gian lận): báo người bán, người báo trước và Hậu cần. Chỉ Hậu cần (không phải người bán) **mở lại bàn giao**, bắt buộc ghi kết quả kiểm tra → về *Chờ TNV lấy* để bàn giao lại từ đầu.
-  - Sau khi nhận, TNV (hoặc Hậu cần) bấm "Đã giao cho khách".
+  - Sau khi nhận, **chỉ người tạo đơn (TNV bán)** bấm "Đã giao cho khách"; Hậu cần không xác nhận thay.
   - Mọi thao tác ghi vào `o.deliv` (nhật ký giao nhận ở chi tiết đơn) và audit log với "Họ tên (TNV-xxx)". Trả lại / Hậu cần sửa hộ đơn đã đóng gói → về Chờ nhặt để đóng lại; từ lúc bàn giao trở đi không sửa / trả lại đơn được.
 - **Báo cáo lãi** có thêm phần *Tiền bán hàng*: doanh số đơn đã duyệt, **thực tế đã nhận** (thu khi bán + lần trả nợ đã xác nhận), chờ xác nhận, **TNV còn nợ**, và bảng theo từng người bán. Phần lãi giữ cách tính cũ (đơn đã thu đủ, đủ hàng) và ghi thêm phần lãi còn nằm trong đơn TNV chưa trả đủ.
 - **Trang tổng quan** (tab đầu tiên, chỉ ai có quyền mới thấy):
@@ -231,7 +231,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
-- 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại.
+- 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại. Bước "Đã giao cho khách" chỉ người tạo đơn xác nhận.
 - Bản đầu: 9 module theo đặc tả gốc.
 - Chiến dịch: giới hạn số lượng, mô tả Markdown, file đính kèm, câu hỏi đăng ký động, xuất CSV.
 - Giao diện: chuyển sang kiểu admin xanh dương/trắng, icon SVG, bỏ emoji.

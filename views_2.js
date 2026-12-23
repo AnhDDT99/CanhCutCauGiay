@@ -566,8 +566,8 @@ function handReopen(id) {
     } }]);
 }
 function deliverCustomer(id) {
-  const o = DB.orders.find(x => x.id === id); if (o.status !== 'da_nhan' || !(isTnvSide(o) || isHcSide(o))) return;
-  o.status = 'da_giao'; dlog(o, 'giao_khach'); if (!isTnvSide(o)) notify([o.seller], `${who(ME)} đánh dấu đơn ${o.code} đã giao cho khách`, 'shop/o/' + o.id);
+  const o = DB.orders.find(x => x.id === id); if (o.status !== 'da_nhan') return; if (!isTnvSide(o)) return toast('Chỉ người tạo đơn xác nhận đã giao cho khách');
+  o.status = 'da_giao'; dlog(o, 'giao_khach');
   save(); toast('Đã đánh dấu giao cho khách'); render();
 }
 // Nút giao nhận: xác nhận to, từ chối nhỏ. big = trang chi tiết đơn; nhỏ gọn ở danh sách
@@ -581,7 +581,7 @@ function delivActions(o, big) {
   if (canAnswer(o)) out.push(B('handConfirm', o.handover.side === 'tnv' ? 'Xác nhận đã giao cho TNV' : 'Xác nhận tôi đã nhận hàng'), small('handReject', 'Từ chối'));
   if (o.status === 'cho_xn' && o.handover.uid === ME.id) out.push(`<span class="small muted">Chờ ${o.handover.side === 'tnv' ? 'Hậu cần' : esc(uname(o.seller))} xác nhận</span>`, small('handWithdraw', 'Rút lại'));
   if (o.status === 'tranh_chap' && isHcSide(o)) out.push(B('handReopen', 'Mở lại bàn giao', 'edit'));
-  if (o.status === 'da_nhan' && (isTnvSide(o) || isHcSide(o))) out.push(B('deliverCustomer', 'Đã giao cho khách', 'check'));
+  if (o.status === 'da_nhan' && isTnvSide(o)) out.push(B('deliverCustomer', 'Đã giao cho khách', 'check'));
   return out.join(' ');
 }
 const D_STEPS = [['cho_nhat', 'Nhặt & đóng gói'], ['cho_lay', 'Chờ TNV lấy'], ['cho_xn', 'Bàn giao (2 bên xác nhận)'], ['da_nhan', 'TNV đã nhận'], ['da_giao', 'Đã giao khách']];
@@ -596,7 +596,7 @@ function delivCard(o) {
       cho_lay: () => 'Đã đóng gói. Khi TNV lấy hàng, một trong hai bên bấm báo bàn giao, bên kia xác nhận.',
       cho_xn: () => `${esc(uname(o.handover.uid))} đã báo ${o.handover.side === 'tnv' ? '<b>đã nhận hàng</b>' : '<b>đã giao hàng cho TNV</b>'} lúc ${fdt(o.handover.at)}. Chờ ${o.handover.side === 'tnv' ? 'Hậu cần' : esc(uname(o.seller))} xác nhận.`,
       tranh_chap: () => `<b>Chưa thống nhất:</b> ${esc(uname(o.dispute.uid))} từ chối lúc ${fdt(o.dispute.at)} · "${esc(o.dispute.note)}". Hậu cần kiểm tra rồi mở lại bàn giao.`,
-      da_nhan: () => 'Hai bên đã xác nhận bàn giao. TNV đang giữ hàng, giao cho khách xong thì bấm "Đã giao cho khách".', da_giao: () => 'Đơn đã hoàn tất giao hàng.' }[o.status]();
+      da_nhan: () => isTnvSide(o) ? 'Hai bên đã xác nhận bàn giao. Bạn đang giữ hàng, giao cho khách xong thì bấm "Đã giao cho khách".' : `Hai bên đã xác nhận bàn giao. Chờ ${esc(uname(o.seller))} giao cho khách và tự xác nhận.`, da_giao: () => 'Đơn đã hoàn tất giao hàng.' }[o.status]();
   return `<div class="card"><h2>Giao nhận hàng</h2>${delivFlow(o)}<div class="note ${o.status === 'tranh_chap' ? 'bad' : ''} small">${hint}</div>
     <div class="row" style="margin:12px 0;align-items:center;gap:12px">${delivActions(o, true)}</div>
     ${L.length ? `<details ${o.status === 'tranh_chap' ? 'open' : ''}><summary class="small">Nhật ký giao nhận (${L.length})</summary><div class="tw" style="margin-top:6px"><table class="t small"><tr><th>Lúc</th><th>Thao tác</th><th>Người làm</th><th>Ghi chú</th></tr>
