@@ -690,10 +690,11 @@ function orderForm(id) {
   const o = id ? DB.orders.find(x => x.id === id) : null;
   if (o && !(canSellerEdit(o) || canHcEdit(o))) return toast('Bạn không sửa được đơn này');
   const lines = o ? o.items : [{}];
-  ORDER_LINES = lines.length;
+  ORDER_LINES = lines.length; ORDER_EDIT = o;
   const d = o && orderDebt(o), lockPaid = d && d.payments.length;
   modal(o ? `Sửa đơn ${o.code}${o.seller !== ME.id ? ' (Hậu cần sửa hộ)' : ''}` : 'Tạo đơn hàng', `<div class="grid g3"><div><label>Khách hàng</label><input id="of_c" value="${esc(o ? o.customer : '')}"></div><div><label>Số điện thoại</label><input id="of_ph" value="${esc(o ? o.phone || '' : '')}"></div><div><label>Địa chỉ</label><input id="of_a" value="${esc(o ? o.address : '')}"></div></div>
     <label>Sản phẩm</label><div id="of_lines">${lines.map((l, i) => orderLine(i, l, o)).join('')}</div><a onclick="addOrderLine()">${icon('plus', 14)} Thêm sản phẩm</a>
+    <div class="ototal"><span>Tổng tiền đơn hàng<small id="of_cnt"></small></span><b id="of_total"></b></div>
     <div class="grid g2" style="margin-top:6px"><div><label>Ghi chú giao hàng</label><input id="of_n" value="${esc(o ? o.note || '' : '')}" placeholder="VD: gọi trước khi giao"></div><div><label>Thuộc chiến dịch (tiền thu tính cho chiến dịch đó)</label><select id="of_camp"><option value="">(không, tiền vào Quỹ bán hàng)</option>${opts(campOpts(), o ? o.campaignId : myKpiCamp())}</select></div></div>
     ${chk('of_paid', o ? o.paid : false, 'Đã thu tiền của khách', lockPaid ? 'disabled' : '')}
     <div class="note small">${o ? (o.seller === ME.id ? 'Sửa xong, đơn được gửi duyệt lại.' : 'Hậu cần sửa hộ: đơn giữ trạng thái đã duyệt, thay đổi được ghi log.') : 'Đơn mới đi theo quy trình duyệt đơn hàng. Nếu chưa thu tiền, số tiền tự động ghi vào công nợ của bạn. Hết hàng vẫn đặt được: kho được báo để nhập thêm.'}</div>`,
@@ -728,12 +729,28 @@ function orderForm(id) {
       else DB.debts.unshift({ id: nid('d'), uid: ord.seller, orderId: ord.id, amount: total, payments: [] });
       DB.products.filter(p => p.type === 'le' && stockOf(p) <= p.warn).forEach(p => notify(DB.users.filter(u => can('inventory.manage', u)).map(u => u.id), `Tồn kho "${p.name}" sắp hết (còn ${stockOf(p)})`, 'shop/products'));
     } }], true);
+  orderSum();
+}
+// Thành tiền từng dòng và tổng tiền ngay khi nhập. Sửa đơn: sản phẩm đã có trong đơn giữ giá lúc đặt, giống lúc lưu
+let ORDER_EDIT = null;
+function orderSum() {
+  if (!document.getElementById('of_total')) return;
+  const other = Math.max(0, Number(v('ss_o')) || 0); // chỉ có ở phiếu buổi gây quỹ
+  let total = other, n = 0;
+  document.querySelectorAll('#of_lines .oline').forEach(r => {
+    const pid = r.querySelector('select').value, qty = Math.max(0, Number(r.querySelector('input').value) || 0), old = ORDER_EDIT && ORDER_EDIT.items.find(x => x.pid === pid);
+    const price = pid ? (old ? old.price : product(pid).price) : 0;
+    r.querySelector('.oamt').innerHTML = pid && qty ? `<b>${money(price * qty)}</b><small>${qty} × ${money(price)}</small>` : '';
+    if (pid && qty) { total += price * qty; n += qty; }
+  });
+  document.getElementById('of_total').textContent = money(total);
+  document.getElementById('of_cnt').textContent = [n && `${n} sản phẩm`, other && 'gồm tiền khác ' + money(other)].filter(Boolean).join(' · ') || 'Chọn sản phẩm để tính tiền';
 }
 function orderLine(i, l = {}, o) {
   const avail = p => stockOf(p) + (o ? sumLines(o.items.flatMap(x => explode(x.pid, x.qty))).filter(x => x.pid === p.id).reduce((s, x) => s + x.qty, 0) : 0);
   const ps = DB.products.filter(p => p.active !== false || p.id === l.pid);
-  return `<div class="row" id="ol_r${i}" style="margin:4px 0;flex-wrap:nowrap"><select id="ol_p${i}" style="flex:1;min-width:0" onchange="const q=document.getElementById('ol_q${i}');if(!this.value)q.value='';else if(!q.value)q.value=1"><option value="">— chọn sản phẩm —</option>${opts(ps.map(p => [p.id, `${p.name} · ${money(p.price)}${seesStock() ? ` · ${avail(p) > 0 ? 'còn ' + avail(p) : 'hết hàng, đặt trước chờ nhập'}` : ''}`]), l.pid)}</select><input id="ol_q${i}" type="number" value="${l.qty ?? ''}" min="1" placeholder="SL" style="width:80px">
-    <button class="btn sm bad" title="Bỏ sản phẩm này" onclick="document.getElementById('ol_r${i}').remove()">${icon('x', 14)}</button></div>`;
+  return `<div class="row oline" id="ol_r${i}" style="margin:4px 0"><select id="ol_p${i}" style="flex:1;min-width:0" onchange="const q=document.getElementById('ol_q${i}');if(!this.value)q.value='';else if(!q.value)q.value=1;orderSum()"><option value="">— chọn sản phẩm —</option>${opts(ps.map(p => [p.id, `${p.name} · ${money(p.price)}${seesStock() ? ` · ${avail(p) > 0 ? 'còn ' + avail(p) : 'hết hàng, đặt trước chờ nhập'}` : ''}`]), l.pid)}</select><input id="ol_q${i}" type="number" value="${l.qty ?? ''}" min="1" placeholder="SL" style="width:80px" oninput="orderSum()"><div class="oamt"></div>
+    <button class="btn sm bad" title="Bỏ sản phẩm này" onclick="document.getElementById('ol_r${i}').remove();orderSum()">${icon('x', 14)}</button></div>`;
 }
 function addOrderLine() { document.getElementById('of_lines').insertAdjacentHTML('beforeend', orderLine(ORDER_LINES++)); }
 

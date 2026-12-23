@@ -343,7 +343,7 @@ function toggleTheme() {
   localStorage.setItem(KEY + '_theme', dark ? 'dark' : '');
 }
 function toggleSide() {
-  if (window.innerWidth <= 860) document.getElementById('side').classList.toggle('open');
+  if (window.innerWidth <= 1100) document.getElementById('side').classList.toggle('open');
   else { document.querySelector('.shell').classList.toggle('mini'); localStorage.setItem(KEY + '_mini', document.querySelector('.shell').classList.contains('mini') ? '1' : ''); }
 }
 const VIEWS = {};
@@ -373,7 +373,7 @@ function render() {
     <div class="main">
       <header class="top">
         <a class="iconbtn" onclick="toggleSide()" title="Thu gọn menu">${icon('menu', 20)}</a>
-        <div class="search">${icon('search', 17)}<input id="gsearch" placeholder="Tìm theo mã (ORD-, EXP-, EVT-…) hoặc tên" value="${esc(ROUTE === 'search' ? decodeURIComponent(PARAM) : '')}" onkeydown="if(event.key==='Enter')location.hash='#search/'+encodeURIComponent(this.value)"></div>
+        <div class="search">${icon('search', 17)}<input id="gsearch" placeholder="${window.innerWidth > 1100 ? 'Tìm theo mã (ORD-, EXP-, EVT-…) hoặc tên' : 'Tìm kiếm'}" value="${esc(ROUTE === 'search' ? decodeURIComponent(PARAM) : '')}" onkeydown="if(event.key==='Enter')location.hash='#search/'+encodeURIComponent(this.value)"></div>
         <div class="sp"></div>
         ${view.panel ? `<button class="btn ptoggle" onclick="togglePanel()" title="Ẩn hoặc hiện cột bên phải">${icon('layout', 19)} Đổi khung nhìn</button>` : ''}
         <a class="iconbtn themebtn" onclick="toggleTheme()" title="Đổi giao diện sáng / tối">${themeIcons()}</a>
@@ -385,22 +385,39 @@ function render() {
     </div>${view.panel ? view.panel() : ''}<div class="sideveil" onclick="toggleSide()"></div>${bottomNav()}</div>`;
   if (view.after) view.after();
   labelTables(document.getElementById('content'));
-  // Điện thoại: thanh tab cuộn ngang, đưa tab đang mở vào khung nhìn
-  document.querySelectorAll('#content .tabs').forEach(t => { const on = t.querySelector('a.on'); if (on) t.scrollLeft = on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; });
+  // Điện thoại: nhiều hơn 3 tab thì thay thanh tab bằng một ô chọn để luôn nằm trọn màn hình
+  document.querySelectorAll('#content .tabs').forEach(t => {
+    const A = [...t.querySelectorAll('a')]; if (A.length < 4) return;
+    t.classList.add('many');
+    const s = document.createElement('select'); s.className = 'tabsel'; s.title = 'Chọn mục';
+    s.innerHTML = A.map((a, i) => `<option value="${i}" ${a.classList.contains('on') ? 'selected' : ''}>${esc(a.textContent.trim())}</option>`).join('');
+    s.onchange = () => A[s.value].click(); t.after(s);
+  });
   const nv = document.querySelector('.side nav'), cur = nv.querySelector('a.on'); cy = cur ? cur.offsetTop - nv.offsetTop : 0; nv.scrollTop = cur && (cy < NAV_Y || cy + cur.offsetHeight > NAV_Y + nv.clientHeight) ? cy - 60 : NAV_Y; nv.onscroll = () => { NAV_Y = nv.scrollTop; };
   if (LAST_HASH !== location.hash) { LAST_HASH = location.hash; window.scrollTo(0, 0); }
 }
 let LAST_HASH = '', NAV_Y = 0; // NAV_Y: giữ vị trí cuộn của menu khi vẽ lại trang
-// Trên điện thoại mỗi dòng bảng hiện thành một thẻ: chép tên cột vào từng ô để CSS hiện nhãn (bảng ma trận vẫn cuộn ngang)
+// Trên điện thoại mỗi dòng bảng hiện thành một thẻ: chép tên cột vào từng ô để CSS hiện nhãn (bảng ma trận quyền: mỗi quyền một thẻ, ô tích xếp lưới)
 function labelTables(root) {
   if (!root) return;
-  root.querySelectorAll('table.t:not(.matrix):not(.pl)').forEach(t => {
+  root.querySelectorAll('table.t:not(.pl)').forEach(t => {
     const head = [...t.rows].find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH')); if (!head) return;
     const names = []; [...head.cells].forEach(c => { for (let i = 0; i < c.colSpan; i++) names.push(c.textContent.trim()); });
-    t.classList.add('stack'); head.classList.add('hd');
-    [...t.rows].filter(r => r !== head).forEach(r => { let i = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && names[i]) c.dataset.l = names[i]; else c.classList.add('nolb'); i += c.colSpan; }); });
+    if (!t.classList.contains('matrix')) t.classList.add('stack'); head.classList.add('hd');
+    [...t.rows].filter(r => r !== head).forEach(r => { let i = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && names[i]) c.dataset.l = names[i]; else c.classList.add('nolb'); if (c.textContent.trim().length > 34 && !c.querySelector('button,.btn,input,select')) c.classList.add('long'); i += c.colSpan; }); });
+  });
+  fitTables(root);
+}
+// Máy tính: bảng rộng hơn khung thì thu gọn (dense), vẫn không vừa thì hiện dạng thẻ (ascards), để không nút nào bị khuất
+function fitTables(root) {
+  root.querySelectorAll('.tw>table.t').forEach(t => {
+    const w = t.parentElement; t.classList.remove('dense', 'ascards');
+    const over = () => w.clientWidth && w.scrollWidth > w.clientWidth + 1;
+    if (window.innerWidth <= 860 || !over()) return;
+    t.classList.add('dense'); if (over() && t.classList.contains('stack')) t.classList.add('ascards');
   });
 }
+let FIT_T; window.addEventListener('resize', () => { clearTimeout(FIT_T); FIT_T = setTimeout(() => ['content', 'modal'].forEach(i => { const e = document.getElementById(i); if (e) fitTables(e); }), 150); });
 // Thanh dưới cho điện thoại: các mục hay dùng, còn lại mở menu đầy đủ
 function bottomNav() {
   const L = [['dashboard', 'home', 'Trang chủ'], ['campaigns', 'flag', 'Sự kiện'], ['shop', 'box', 'Bán hàng'], ['finance', 'wallet', 'Tài chính'], ['kgbc', 'file', 'Báo cáo']].filter(m => modOk(m[0])).slice(0, 4);

@@ -211,11 +211,12 @@ function sessionForm(sid, eid) {
   if (!canKpi()) return toast('Cần quyền lập buổi gây quỹ tập thể (Ban Tài chính, Ban Hậu cần)');
   const s = sid ? sesOf(sid) : null, o = s && sesOrder(s), lock = s && sesLocked(s), evs = DB.events.filter(e => e.term === DB.term && (e.fundraise || (s && e.id === s.eventId)));
   if (!evs.length) return toast('Chưa có sự kiện nào được đánh dấu là sự kiện gây quỹ tập thể');
-  const lines = o ? o.items : [{}]; ORDER_LINES = lines.length;
+  const lines = o ? o.items : [{}]; ORDER_LINES = lines.length; ORDER_EDIT = o;
   modal(s ? 'Sửa ' + esc(s.name) : 'Lập buổi gây quỹ tập thể', `<div class="grid g2"><div><label>Sự kiện (lấy danh sách người đăng ký)</label><select id="ss_e" onchange="ssKpis()" ${s ? 'disabled' : ''}>${opts(evs.map(e => [e.id, `${e.name} (${fd(e.start)})`]), s ? s.eventId : eid)}</select></div><div><label>Trừ vào đợt KPI</label><select id="ss_k"></select></div>
     <div><label>Tên buổi</label><input id="ss_n" value="${esc(s ? s.name : '')}" placeholder="Để trống thì lấy tên sự kiện"></div><div><label>Hình thức</label><select id="ss_t">${opts(Object.entries(SES_TYPES), s ? s.type : 'truc_tiep')}</select></div></div>
     ${lock ? '<div class="note small">Tiền của buổi này đã được xác nhận vào sổ quỹ nên không sửa hàng và số tiền được nữa. Vẫn sửa được người tham gia và mức trừ KPI.</div>' : `<label>Hàng bán tại buổi (trừ vào kho)</label><div id="of_lines">${lines.map((l, i) => orderLine(i, l, o)).join('')}</div><a onclick="addOrderLine()">${icon('plus', 14)} Thêm sản phẩm</a>
-    <div class="grid g2" style="margin-top:6px"><div><label>Tiền khác thu tại buổi (đ)</label><input id="ss_o" type="number" min="0" step="1000" value="${s ? s.other || '' : ''}" placeholder="VD: hát rong, quyên góp"></div><div><label>Hình thức nhận tiền</label><select id="ss_m">${opts([['tien_mat', 'Tiền mặt'], ['ngan_hang', 'Chuyển khoản']], s ? s.method : 'tien_mat')}</select></div></div>`}
+    <div class="grid g2" style="margin-top:6px"><div><label>Tiền khác thu tại buổi (đ)</label><input id="ss_o" type="number" min="0" step="1000" oninput="orderSum()" value="${s ? s.other || '' : ''}" placeholder="VD: hát rong, quyên góp"></div><div><label>Hình thức nhận tiền</label><select id="ss_m">${opts([['tien_mat', 'Tiền mặt'], ['ngan_hang', 'Chuyển khoản']], s ? s.method : 'tien_mat')}</select></div></div>
+    <div class="ototal"><span>Tổng tiền của buổi<small id="of_cnt"></small></span><b id="of_total"></b></div>`}
     ${s ? '' : '<p class="small muted">Lập xong, tiền chờ Ban Tài chính xác nhận trong sổ quỹ. Tổng tiền chia đều cho mọi người đã đăng ký; mở trang của buổi để bỏ người không đến hoặc chỉnh riêng từng người.</p>'}`,
     [{ label: s ? 'Lưu' : 'Lập buổi', run() {
       const e = evt(s ? s.eventId : v('ss_e')), kpiId = v('ss_k'), name = v('ss_n') || e.name, type = v('ss_t');
@@ -243,6 +244,7 @@ function sessionForm(sid, eid) {
       if (!s) { DB.sessions.push(x); location.hash = '#shop/s/' + x.id; notify(DB.users.filter(u => can('fund.confirm', u)).map(u => u.id), `${x.code} ${name}: ${money(sesTotal(x))} chờ xác nhận trong sổ quỹ`, 'finance/ledger'); }
       sesNotify(x, before); audit(s ? 'Sửa buổi gây quỹ' : 'Lập buổi gây quỹ', `${x.code} ${name} · ${money(sesTotal(x))} · ${x.people.length} người`);
     } }], true); ssKpis(s ? s.kpiId : undefined);
+  orderSum();
 }
 function ssKpis(sel) {
   const e = evt(v('ss_e')), el = document.getElementById('ss_k'); if (!e || !el) return; const L = DB.kpis.filter(k => k.campaignId === e.campaignId);
