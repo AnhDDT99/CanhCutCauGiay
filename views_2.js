@@ -171,7 +171,7 @@ function finConfig() {
     <div class="grid g2"><div><label>Ngưỡng X (dùng trong điều kiện bước duyệt)</label><input id="cf_x" type="number" value="${DB.config.X}"></div><div><label>Ngưỡng Y</label><input id="cf_y" type="number" value="${DB.config.Y}"></div>
     <div><label>Quỹ Chi hội mỗi quý của Thành viên (đ)</label><input id="cf_dues" type="number" step="10000" value="${DB.config.dues}"></div><div><label>Quỹ Chi hội mỗi quý của CTV (đ)</label><input id="cf_dctv" type="number" step="10000" value="${DB.config.duesCTV}"></div>
     <div><label>Quỹ Hội mỗi quý của Thành viên (đ)</label><input id="cf_dh" type="number" min="0" step="10000" value="${DB.config.duesH || 0}"></div><div><label>Quỹ Hội mỗi quý của CTV (đ)</label><input id="cf_dhc" type="number" min="0" step="10000" value="${DB.config.duesHCTV || 0}"></div></div>
-    <p class="small muted">Mức quỹ mới áp dụng cho đợt đăng ký quý mở sau này; đợt đang mở giữ mức đã chốt.</p>
+    <p class="small muted">Mức quỹ mới áp dụng cho đợt đăng ký quý mở sau này. Muốn đổi mức của đợt đã mở thì vào Đăng ký hoạt động quý → "Sửa đợt này".</p>
     <div class="note small">Không hồi tố: phiếu đã gửi giữ nguyên ngưỡng lúc gửi. Bước nào dùng X, Y thì xem ở trang Quy trình duyệt.</div><div class="row end"><button class="btn pri" onclick="saveConfig()">Lưu</button></div></div>${qrConfigCard()}`;
 }
 function saveConfig() {
@@ -228,7 +228,7 @@ function duesMine() {
   if (ME.role === 'SA') return '<p class="muted">Super Admin không phải đóng quỹ thành viên.</p>';
   const cols = (DB.collections || []).filter(c => c.term === DB.term && colTargets(c).some(u => u.id === ME.id) && (c.status === 'open' || colOf(ME.id, c.id)));
   const card = (title, amount, d, kind, key) => { const s = d ? d.status : 'none', btn = `payReport('${kind}','${key}')`; return `<div class="card" style="margin:0"><div class="row between" style="align-items:flex-start"><b>${title}</b>${kind === 'quy' && !qDue(key) && unpaid(s) ? tag('Chưa đến kỳ') : tag(...DUES_STATUS[s])}</div>
-      <div class="small muted" style="margin-top:6px">${money(d ? d.amount : amount)}${kind === 'quy' ? ' · ' + partsText(d ? dSplit(d) : duesParts(ME, key)) : ''}${d ? ` · báo lúc ${fdt(d.at)}` : ''}</div>
+      <div class="small muted" style="margin-top:6px">${money(d && !unpaid(s) ? d.amount : amount)}${kind === 'quy' ? ' · ' + partsText(d && !unpaid(s) ? dSplit(d) : duesParts(ME, key)) : ''}${d ? ` · báo lúc ${fdt(d.at)}` : ''}</div>
       ${s === 'tu_choi' ? `<div class="small" style="color:var(--bad);margin-top:6px">${esc(d.rejectNote || '')}</div>` : ''}
       ${s === 'xac_nhan' ? `<div class="small muted" style="margin-top:6px">Xác nhận bởi ${esc(uname(d.confirmedBy))}</div>` : ''}
       ${unpaid(s) ? `<div class="row" style="margin-top:10px;gap:10px"><button class="btn pri sm" onclick="${btn}">${kind === 'quy' && !qDue(key) ? 'Đóng trước' : 'Tôi đã đóng'}</button>${qrInfo(kind, key) ? `<a class="small" onclick="qrShow('${kind}','${key}')">Mã QR chuyển khoản</a>` : ''}</div>` : ''}</div>`; };

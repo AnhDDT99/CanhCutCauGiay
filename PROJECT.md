@@ -176,6 +176,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
   - **Mở nhiều quý một lần** (v11): chọn trong quý này và 4 quý tiếp theo, hạn riêng từng quý, mức quỹ chung; mỗi người nhận một thông báo. TNV cũng đăng ký nhiều quý một lần.
   - **Kiểu đăng ký** (`qregs.scope`): chỉ Chi hội (`ch`), chỉ Hội (`hoi`), cả hai (`both`). Quỹ Chi hội và quỹ Hội có mức riêng (`TV`, `CTV`, `HTV`, `HCTV`); **cả hai thì đóng tổng hai mức**. Đã báo đóng thì không đổi kiểu được.
   - **Đến quý nào mới tính nợ quý đó** (`qDue`); quý sau được đóng trước. CTV lên Thành viên thì các quý chưa tới, chưa đóng tính lại theo mức mới (`qReprice`).
+  - **Sửa đợt đã mở** ("Sửa đợt này", kể cả đợt đã đóng): hạn, lời nhắn, mức quỹ. Mức quỹ ít khi đổi nên form chỉ hiện một dòng tóm tắt, bấm "Đổi mức quỹ" mới hiện 4 ô. Đổi mức quỹ thì tính lại và báo cho người chưa đóng (`qRepriceRound`, giữ cấp bậc lúc đăng ký); người đã đóng / chờ xác nhận giữ số tiền cũ.
   - **Quỹ Hội là tiền thu hộ**: vào túi `hoi:thu`, không cộng vào Quỹ chi hội; nộp lên Hội thì bấm "Đã nộp lên Hội" (ghi chi từ túi này).
   - Chỉ đăng ký ở Hội: không tính là hoạt động ở Chi hội, không được giao KPI.
 - **Tiền bán hàng thuộc chiến dịch của đơn**. Quỹ bán hàng ứng tiền nhập; tiền đơn về tới đâu thì **tự chuyển phần giá vốn tương ứng về Quỹ bán hàng** (`transfers.kind = 'gia_von'`), chiến dịch giữ lãi. Đơn không gắn chiến dịch: tiền vào Quỹ bán hàng.
@@ -200,7 +201,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 | Bỏ phiếu | Thông qua khi số đồng ý **lớn hơn hẳn** % đặt ra; hòa thì người phá hòa quyết | `wfTally` |
 | Người gửi tự duyệt | Không bao giờ; SA không tự vào các bước "TB/PB" và "theo quyền" | `resolveApprovers` |
 | Quyền cũ `expense.view_all`, `fin.report` | Gộp vào `finance.view`; TBHC bỏ `shop.profit` | `PERMS`, `ROLE_DEFAULTS` |
-| Ai phải đóng quỹ quý | Người đã đăng ký hoạt động quý đó, không phải SA; mức quỹ chốt lúc đăng ký | `duesRequired` trong `views_2.js` |
+| Ai phải đóng quỹ quý | Người đã đăng ký hoạt động quý đó, không phải SA; mức quỹ theo đợt, giữ nguyên từ lúc báo đóng | `duesRequired` trong `views_2.js` |
 | Hủy đăng ký sự kiện đã đóng phí | Chặn, nhắn liên hệ Ban Tài chính để hoàn phí | `evCancel` |
 | Mã khoản đóng quỹ / phí | Chung tiền tố `QUY-` | `CODE.dues` |
 | Mã TNV | `TNV-001` theo thứ tự, không theo năm | `nextMemberCode` trong `core.js` |
@@ -242,7 +243,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
-- 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký.
+- 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký; sửa được mức quỹ, hạn, lời nhắn của đợt đã mở.
 - 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại. Bước "Đã giao cho khách" chỉ người tạo đơn xác nhận.
 - Bản đầu: 9 module theo đặc tả gốc.
 - Chiến dịch: giới hạn số lượng, mô tả Markdown, file đính kèm, câu hỏi đăng ký động, xuất CSV.
