@@ -477,7 +477,7 @@ function cancelRequest(id) {
 }
 function requestDetail(r) {
   const t = rType(r), mine = r.creator === ME.id;
-  return `<a href="#requests">← Đề xuất & xin phép</a><div class="row between" style="margin-top:8px"><h1>${r.code} · ${esc(r.title)}</h1>${wfStatusTag(r, R_STATUS, r.status)}</div>
+  return `<a class="back" href="#requests">Đề xuất & xin phép</a><div class="row between" style="margin-top:8px"><h1>${r.code} · ${esc(r.title)}</h1>${wfStatusTag(r, R_STATUS, r.status)}</div>
     ${wfFlowHtml(r)}
     <div class="grid g2"><div class="card"><h2>${esc(t.name)}</h2><p class="small muted">Gửi bởi ${esc(uname(r.creator))} (${esc(r.ban)}) · ${fdt(r.at)}</p>
       <div class="report" style="border:0;padding:0"><dl>${t.fields.map(q => `<dt>${esc(q.label)}</dt><dd>${esc(fieldText(q, r.answers[q.id])) || '<span class="muted">—</span>'}</dd>`).join('')}</dl></div>

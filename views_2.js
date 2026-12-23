@@ -113,7 +113,7 @@ function finishVoucher(x, ok, note) {
 }
 function voucherDetail(x) {
   const mine = x.creator === ME.id;
-  return `<a href="#finance">← Danh sách phiếu</a><div class="row between" style="margin-top:8px"><h1>${x.code} · ${x.type === 'thu' ? 'Phiếu thu' : 'Phiếu chi'} ${money(x.amount)}</h1>${vStatusTag(x)}</div>
+  return `<a class="back" href="#finance">Danh sách phiếu</a><div class="row between" style="margin-top:8px"><h1>${x.code} · ${x.type === 'thu' ? 'Phiếu thu' : 'Phiếu chi'} ${money(x.amount)}</h1>${vStatusTag(x)}</div>
     ${wfFlowHtml(x)}
     <div class="grid g2"><div class="card"><h2>Thông tin</h2><table class="t small">
       <tr><td>Lý do</td><td>${esc(x.reason)}</td></tr><tr><td>Ban</td><td>${esc(x.ban)}</td></tr><tr><td>Người tạo</td><td>${esc(uname(x.creator))} · ${fdt(x.at)}</td></tr>
@@ -513,7 +513,7 @@ function shopOrders() {
 function orderDetail(o) {
   const pack = sumLines(o.items.flatMap(i => explode(i.pid, i.qty))), w = waveOf(o), lots = {};
   o.items.forEach(i => (i.alloc || []).forEach(a => lots[a.lot] = (lots[a.lot] || 0) + a.qty));
-  return `<a href="#shop/orders">← Danh sách đơn hàng</a><div class="row between" style="margin-top:8px"><h1>${o.code}</h1><div class="row">${oApprovalTag(o)} ${oStatusTag(o)} ${payTag(o)}</div></div>
+  return `<a class="back" href="#shop/orders">Danh sách đơn hàng</a><div class="row between" style="margin-top:8px"><h1>${o.code}</h1><div class="row">${oApprovalTag(o)} ${oStatusTag(o)} ${payTag(o)}</div></div>
     ${wfFlowHtml(o)}
     ${orderShort(o).length && !seesStock() ? '<div class="note warn">Đơn đang chờ hàng về. Đủ hàng, Hậu cần sẽ đóng gói và báo bạn đến lấy.</div>' : orderShort(o).length ? `<div class="note warn">Đơn đặt khi hết hàng, <b>đang thiếu ${esc(shortText(orderShort(o)))}</b>. Hậu cần vẫn duyệt được đơn; kho đã được báo cần nhập thêm. Nhập lô mới thì hệ thống tự bù cho đơn đặt trước; đủ hàng mới vào đợt nhặt hàng. Giá vốn phần thiếu tính theo giá nhập của lô bù.</div>` : ''}
     <div class="grid g2"><div class="card"><h2>Giao hàng</h2><table class="t small"><tr><td>Khách hàng</td><td><b>${esc(o.customer)}</b></td></tr><tr><td>Số điện thoại</td><td>${esc(o.phone || '—')}</td></tr><tr><td>Địa chỉ</td><td>${esc(o.address || '—')}</td></tr>
@@ -768,7 +768,7 @@ function waveDetail(w) {
   const pick = sumLines(ok.flatMap(o => o.items.flatMap(i => explode(i.pid, i.qty))));
   const lots = {}; ok.forEach(o => o.items.forEach(i => (i.alloc || []).forEach(a => lots[a.lot] = (lots[a.lot] || 0) + a.qty)));
   const lotTxt = pid => Object.entries(lots).map(([id, q]) => [DB.lots.find(l => l.id === id), q]).filter(([l]) => l && l.pid === pid).sort((a, b) => a[0].date - b[0].date).map(([l, q]) => `lô ${fd(l.date)}: ${q}`).join(', ');
-  return `<a href="#shop/waves">← Đợt nhặt hàng</a><div class="row between" style="margin-top:8px"><h1>${w.code}</h1>${tag(...W_STATUS[w.status])}</div>
+  return `<a class="back" href="#shop/waves">Đợt nhặt hàng</a><div class="row between" style="margin-top:8px"><h1>${w.code}</h1>${tag(...W_STATUS[w.status])}</div>
     <p class="sub">${ok.length} đơn · tạo bởi ${esc(uname(w.creator))} ${fdt(w.at)}${w.note ? ' · ' + esc(w.note) : ''}${w.doneAt ? ` · xong lúc ${fdt(w.doneAt)} bởi ${esc(uname(w.doneBy))}` : ''}</p>
     ${bad.length ? `<div class="note warn small">${bad.map(o => o.code).join(', ')} không còn ở trạng thái đã duyệt (bị trả lại hoặc từ chối), không nhặt các đơn này.</div>` : ''}
     <div class="row" style="margin-bottom:14px">${w.status === 'dang_nhat' ? `<button class="btn pri" onclick="waveDone('${w.id}')">${icon('check', 15)} Đóng gói xong cả đợt, báo TNV (${ok.filter(o => o.status === 'cho_nhat').length} đơn)</button><button class="btn" onclick="waveCancel('${w.id}')">Hủy đợt</button>` : ''}<button class="btn" onclick="printWave('${w.id}')">In danh sách nhặt + phiếu đóng gói</button></div>
@@ -872,7 +872,7 @@ function debtDetail(uid) {
   const pays = s.ds.flatMap(d => d.payments.map(p => ({ d, p }))).sort((a, b) => b.p.at - a.p.at);
   const PS = { cho: ['Chờ xác nhận', 'warn'], xac_nhan: ['Đã xác nhận', 'ok'], tu_choi: ['Chưa nhận', 'bad'] };
   const st = d => debtLeft(d) === 0 ? tag('Đã trả đủ', 'ok') : debtPending(d) ? tag('Có khoản chờ xác nhận', 'warn') : tag('Đang nợ', 'bad');
-  return `<a href="#shop/debts">← Công nợ</a><div class="row between" style="margin-top:8px"><div class="row">${ava(u)}<div><h1 style="margin:0">Công nợ của ${esc(who(u))}</h1><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)}</div></div></div></div>
+  return `<a class="back" href="#shop/debts">Công nợ</a><div class="row between" style="margin-top:8px"><div class="row">${ava(u)}<div><h1 style="margin:0">Công nợ của ${esc(who(u))}</h1><div class="small muted">${ROLES[u.role]} · ${esc(u.ban)}</div></div></div></div>
     <div class="grid g4" style="margin:14px 0"><div class="stat"><div><div class="k">Tiền hàng ghi nợ</div><div class="v">${money(s.total)}</div><div class="s">${s.ds.length} đơn</div></div></div>
       <div class="stat"><div><div class="k">Đã trả (xác nhận)</div><div class="v" style="color:var(--ok)">${money(s.paid)}</div></div></div>
       <div class="stat"><div><div class="k">Chờ xác nhận</div><div class="v">${money(s.pend)}</div></div></div>
@@ -923,10 +923,9 @@ function hbars(rows, empty = 'Chưa có dữ liệu') {
 }
 // Biểu đồ cột (1 hoặc 2 dãy, một trục). Di chuột vào cột để xem số; bảng số liệu luôn đi kèm
 function vchart(groups, series, fmt = money) {
-  const max = Math.max(1, ...groups.flatMap(g => g.vals));
-  return `${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}
-    <div class="vchart">${groups.map(g => `<div class="grp"><div class="bars">${g.vals.map((x, i) => `<div class="b ${series[i].cls}" style="height:${x > 0 ? Math.max(1.5, x / max * 100) : 0}%" title="${esc(g.label)} · ${esc(series[i].name)}: ${fmt(x)}"></div>`).join('')}</div></div>`).join('')}</div>
-    <div class="vlabels">${groups.map(g => `<span>${esc(g.label)}</span>`).join('')}</div>`;
+  const max = niceMax(Math.max(1, ...groups.flatMap(g => g.vals)));
+  return `<div class="vwrap"><div class="ys">${[1, 0.75, 0.5, 0.25, 0].map(k => `<span>${compact(max * k)}</span>`).join('')}</div><div class="vbody"><div class="vchart">${groups.map(g => `<div class="grp"><div class="bars">${g.vals.map((x, i) => `<div class="b ${series[i].cls}" style="height:${x > 0 ? Math.max(3, x / max * 100) : 0}%" title="${esc(g.label)} · ${esc(series[i].name)}: ${fmt(x)}"></div>`).join('')}</div></div>`).join('')}</div>
+    <div class="vlabels">${groups.map(g => `<span>${esc(g.label)}</span>`).join('')}</div></div></div>${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}`;
 }
 function vtable(groups, series, fmt = money) {
   return `<details class="small" style="margin-top:8px"><summary>Xem dạng bảng</summary><div class="tw"><table class="t small"><tr><th></th>${groups.map(g => `<th>${esc(g.label)}</th>`).join('')}<th>Tổng</th></tr>

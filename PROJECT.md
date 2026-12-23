@@ -9,7 +9,7 @@
 - Nguồn yêu cầu: đặc tả 9 module + cuộc phỏng vấn BA → **Master Spec V1.0** + các cập nhật sau đó + "6 điểm chốt cuối cùng". Phần 3 bên dưới là bản tóm tắt đã chốt.
 - Mục tiêu của thư mục này: **demo giao diện chạy hoàn toàn trên máy** để xem luồng nghiệp vụ, trước khi làm bản thật (dự kiến Next.js + Supabase).
 - **Riêng tư:** mọi thứ để local. Không đẩy lên claude.ai (artifact, docs), không upload. Dữ liệu demo chỉ nằm trong localStorage của trình duyệt trên máy này.
-- Giao diện: kiểu trang quản trị, **xanh dương + trắng**, icon nét SVG tự vẽ, **không dùng emoji**. Người dùng đã chê bản cũ "xấu, AI quá".
+- Giao diện (v13, theo video mẫu "Financial CRM" người dùng gửi, **màu lấy từ logo**): khung trắng bo tròn trên nền xanh nhạt, thẻ trắng không viền, thẻ thành viên màu đậm nhô ra mép menu, cột bên phải ở bảng điều khiển. Màu: xanh đậm `#1772a3` (chủ đạo), xanh trời `#27a9e1`, đỏ `#f13e39` (điểm nhấn). Icon nét SVG tự vẽ, **không dùng emoji**. Người dùng chê **nút và link nhỏ tí**: nút tối thiểu cao 40px (`.btn.sm`), quay lại dùng `<a class="back">`, lệnh dạng chữ `a.small[onclick]` tự hiện thành nút; không dùng dòng "Trang chủ > …".
 
 ## 2. Cách chạy và cấu trúc
 
@@ -25,6 +25,8 @@ rồi mở http://127.0.0.1:8765. Tài khoản mẫu bấm chọn ở màn đăn
 |---|---|
 | `index.html` | Khung trang, nạp CSS/JS theo thứ tự dưới |
 | `style.css` | Toàn bộ giao diện (biến màu ở `:root`) |
+| `tongquan.js` | Bảng điều khiển: thẻ thành viên, biểu đồ đường / cột / vòng, cột bên phải, hình minh họa. Hiệu ứng (trong `style.css`) **chỉ chạy khi rê chuột hoặc bấm**, bình thường đứng yên. Không theo cài đặt "giảm chuyển động" của Windows, vì nhiều máy tắt sẵn hiệu ứng nên sẽ không thấy gì |
+| `logo.png` | Logo Cánh Cụt Cầu Giấy đã cắt gọn (cũng là icon tab) |
 | `data.js` | `BANS`, `seed()` dữ liệu mẫu. Đổi cấu trúc dữ liệu thì **tăng `v`** ở cả `data.js` và `core.js` (`DB_VERSION`) để trình duyệt nạp lại mẫu |
 | `core.js` | Lưu trữ, tiện ích (`money`, `fdt`, `genCode`…), **danh mục quyền + hàm `can()`**, icon, modal, đăng nhập, khung layout, router |
 | `views_1.js` | Bảng điều khiển, hồ sơ, nhân sự, phân quyền, audit log, nhiệm kỳ, cài đặt (logo) |
@@ -162,7 +164,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
   - *Tài chính → Tổng quan* (người xem được tiền): số dư, thu / chi / chênh lệch theo khoảng thời gian (tháng này, 3 tháng, cả khóa), phiếu chờ duyệt, chờ xác nhận sổ quỹ, chờ minh chứng, tổng thành viên còn phải nộp; biểu đồ cột thu và chi (xem được dạng bảng); phiếu chờ duyệt theo bước; thu theo nguồn; chi theo ban, theo chiến dịch; 5 khoản chi lớn nhất. Ô số bấm vào mở danh sách đã lọc.
   - *Tài chính → Ai đã đóng / còn nợ* (xem tiền, hoặc có `dues.confirm` / `debt.confirm`): mỗi thành viên một dòng gộp quỹ quý, phí sự kiện chưa đóng, nợ tiền hàng, khoản chờ xác nhận, tổng còn phải nộp; lọc theo ban, tên / mã TNV, "chỉ người còn nợ"; nhắc hàng loạt người đang lọc; xuất CSV (UTF-8, mở được bằng Excel).
   - *Kho & bán hàng → Tổng quan* (Hậu cần, người xem mọi đơn): đơn theo trạng thái (chờ duyệt, bị trả lại, chờ lấy, thiếu hàng, chờ giao, đã giao), doanh số, tiền hàng chưa thu, cần nhập thêm hàng; biểu đồ doanh số theo ngày / tuần / tháng; top người bán, sản phẩm bán chạy; lọc theo chiến dịch. Danh sách đơn có thêm lọc "Chỉ đơn đang thiếu hàng".
-  - Màu biểu đồ: xanh `#2468e8` (thu / doanh số), cam `#f47230` (chi), đã kiểm tra phân biệt được với người mù màu; cam hơi nhạt trên nền trắng nên luôn có bảng số đi kèm.
+  - Màu biểu đồ: xanh đậm `#1772a3` (thu / doanh số), xanh nhạt `#6cc6ec` (chi), phân biệt bằng độ đậm nhạt; màu nhạt ít nổi trên nền trắng nên luôn có bảng số đi kèm.
 - **Hết hàng vẫn cho đặt** (đặt trước): phần còn hàng được giữ ngay theo lô cũ trước, phần thiếu ghi vào `item.short` và báo người có `inventory.manage` (thông báo + việc cần làm + băng "Cần nhập thêm hàng" ở tab Sản phẩm). Hậu cần **vẫn duyệt được** đơn thiếu hàng; đơn thiếu chưa vào đợt nhặt hàng được. Nhập lô mới thì tự bù cho đơn đặt trước (`fillShortages`), **giá vốn phần thiếu lấy theo giá nhập của lô bù**. Báo cáo lãi chỉ tính đơn đã đủ hàng (đơn còn thiếu chưa có giá vốn cuối). Tab Sản phẩm có cột Đã nhập / Đã xuất cho đơn / Tồn kho / Đơn đang thiếu và cờ "Lệch sổ" nếu nhập − xuất ≠ tồn.
 - **Chi tiết công nợ TNV** `#shop/debt/<uid>`: nợ tiền hàng theo từng đơn, lịch sử trả, quỹ/phí chưa đóng. TNV chỉ xem của mình; người có `debt.confirm` hoặc xem tiền xem được mọi người (bảng tổng hợp theo TNV).
 - **Quản lý form đăng ký** (`#regs`): mọi form sự kiện của khóa, số đăng ký / chỉ tiêu, hạn, đăng ký muộn, check-in, phí, trạng thái form; xem câu trả lời, xuất CSV, khóa / mở lại form (`e.regClosed`).
@@ -237,13 +239,14 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 - Chiến dịch 2 tầng: sự kiện con, đăng ký nhiều sự kiện, giới hạn số lượng, đăng ký muộn, check-in GPS 500 m (có nút mô phỏng gần/xa), check-out, check-in bù, tự kết thúc sau 3 ngày, nút "Mở lại", sửa ngày bất kỳ lúc nào kèm log + thông báo.
 - KGBC: gắn sự kiện, báo cáo bù ngày trước, sửa báo cáo của mình (SA/`report.edit_all` sửa tất cả).
 - Khiếu nại: 4 trạng thái, SA + CHT xem danh tính người ẩn danh.
-- Lỗi hệ thống: báo cho người có `error.receive` (nút "Giả lập lỗi mạng" ở thanh demo).
+- Lỗi hệ thống: báo cho người có `error.receive` (nút "Giả lập lỗi mạng" ở Audit log → Lỗi hệ thống).
 
 **Chưa làm:** module đăng bài truyền thông (`post.publish` chỉ là quyền), theo dõi GPS liên tục (V2.0), tính điểm hỗ trợ chéo ban (V2.0), gửi email thật, đăng nhập/bảo mật thật (demo lưu mật khẩu dạng chữ trong localStorage, **không dùng cho dữ liệu thật**).
 
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – bản v13: giao diện mới theo video mẫu, màu theo logo; bảng điều khiển có biểu đồ, cột bên phải ẩn hiện được; nút to hơn; hiệu ứng chuyển động; báo "Trang chưa tải đủ" khi thiếu file. Ô chọn vai trò và "Nạp lại dữ liệu mẫu" chuyển xuống cuối menu. Nghiệp vụ và dữ liệu không đổi.
 - 23/12/2026 – bản v12: gom mức quỹ, mã QR, ngưỡng duyệt, mốc hạng tài trợ vào một tab Thiết lập tài chính; form đăng ký quý bỏ phần nhập mức quỹ.
 - 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký; sửa được mức quỹ, hạn, lời nhắn của đợt đã mở.
 - 23/12/2026 – bản v10: các mục ở §3.11, sửa giao diện điện thoại. Bước "Đã giao cho khách" chỉ người tạo đơn xác nhận.

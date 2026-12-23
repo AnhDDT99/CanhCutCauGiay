@@ -269,13 +269,13 @@ function renderLogin(mode = 'login', extra = '') {
     <div class="row between" style="margin-top:12px"><a onclick="renderLogin('forgot')">Quên mật khẩu?</a><button class="btn pri" onclick="doLogin()">Đăng nhập</button></div>
     <div class="demo-acc"><b>Tài khoản mẫu</b> (bấm để điền sẵn; mật khẩu mặc định 123456):<br>${demo}</div>`;
   else if (mode === 'forgot') box = `<h1>Quên mật khẩu</h1><p class="sub">Nhập email, hệ thống gửi link khôi phục. Trong bản demo, thư được đưa vào "Hộp thư mô phỏng" ngay bên dưới.</p>
-    <label>Email</label><input id="fg_email"><div class="row between" style="margin-top:12px"><a onclick="renderLogin()">← Quay lại</a><button class="btn pri" onclick="doForgot()">Gửi link khôi phục</button></div>
+    <label>Email</label><input id="fg_email"><div class="row between" style="margin-top:12px"><a class="btn" onclick="renderLogin()">Quay lại</a><button class="btn pri" onclick="doForgot()">Gửi link khôi phục</button></div>
     <div class="note small" style="margin-top:12px">Không nhận được thư hoặc không có email? Liên hệ Trưởng ban Nhân sự hoặc Admin để được cấp mật khẩu tạm mới.</div>${mailboxHtml()}`;
   else if (mode === 'reset') box = `<h1>Đặt lại mật khẩu</h1><p class="sub">${esc(user(extra).email)}</p>
     <label>Mật khẩu mới (tối thiểu 6 ký tự)</label><input id="rs_p1" type="password"><label>Nhập lại</label><input id="rs_p2" type="password">
     <div class="row end" style="margin-top:12px"><button class="btn pri" onclick="doReset('${extra}')">Lưu mật khẩu</button></div>`;
   document.getElementById('app').innerHTML = `<div class="login"><div class="intro"><div class="brand">${logoHtml('lg')} ${esc(orgName())}</div>
-    <h2>Quản lý chi hội tình nguyện</h2><p>Nhân sự, thu chi, kho và bán hàng, chiến dịch và sự kiện, báo cáo công việc, phản ánh trong một nơi.</p></div>
+    ${docsArt()}<h2>Quản lý chi hội tình nguyện</h2><p>Nhân sự, thu chi, kho và bán hàng, chiến dịch và sự kiện, báo cáo công việc, phản ánh trong một nơi.</p></div>
     <div class="formside"><div class="box">${box}</div></div></div>`;
 }
 function mailboxHtml() {
@@ -356,32 +356,30 @@ function render() {
     .filter(g => g[1].length).map(g => `<div class="grp">${g[0]}</div>${g[1].join('')}`).join('');
   const dele = activeDelegationsTo();
   const mini = localStorage.getItem(KEY + '_mini') ? 'mini' : '';
-  document.getElementById('app').innerHTML = `<div class="shell ${mini}">
-    <aside class="side" id="side"><div class="brand">${logoHtml()}<span class="lb">${esc(orgName())}<small>Nhiệm kỳ ${esc(DB.term)}</small></span></div><nav>${nav}</nav></aside>
+  document.getElementById('app').innerHTML = `<div class="shell ${mini} ${localStorage.getItem(KEY + '_nopanel') ? 'nopanel' : ''} ${view.panel ? 'has-panel' : ''}">
+    <aside class="side" id="side"><div class="brand">${logoHtml()}<span class="lb">${esc(orgName())}<small>Nhiệm kỳ ${esc(DB.term)}</small></span></div><nav>${nav}</nav>
+      <div class="demo-box">${docsArt()}<b>Xem dưới vai trò</b><select onchange="switchUser(this.value)" title="Dữ liệu chỉ lưu trong trình duyệt của máy này">${DB.users.filter(u => u.status === 'active').map(u => `<option value="${u.id}" ${u.id === ME.id ? 'selected' : ''}>${esc(u.name)} (${u.role} · ${esc(u.ban.replace('Ban ', ''))})</option>`).join('')}</select>
+        <button class="btn sm" onclick="resetDemo()">Nạp lại dữ liệu mẫu</button></div></aside>
     <div class="main">
       <header class="top">
         <a class="iconbtn" onclick="toggleSide()" title="Thu gọn menu">${icon('menu', 20)}</a>
         <div class="search">${icon('search', 17)}<input id="gsearch" placeholder="Tìm theo mã (ORD-, EXP-, EVT-…) hoặc tên" value="${esc(ROUTE === 'search' ? decodeURIComponent(PARAM) : '')}" onkeydown="if(event.key==='Enter')location.hash='#search/'+encodeURIComponent(this.value)"></div>
         <div class="sp"></div>
+        ${view.panel ? `<button class="btn ptoggle" onclick="togglePanel()" title="Ẩn hoặc hiện cột bên phải">${icon('layout', 19)} Đổi khung nhìn</button>` : ''}
         <div style="position:relative"><a class="iconbtn bell" onclick="toggleBell(event)" title="Thông báo">${icon('bell', 20)}${unread ? `<span class="cnt">${unread}</span>` : ''}</a><div id="bellbox"></div></div>
         <div class="me" onclick="location.hash='#profile'">${ava(ME)}<div class="nm">${esc(ME.name)}<small>${ROLES[ME.role]}</small></div></div>
         <a class="iconbtn" onclick="logout()" title="Đăng xuất">${icon('logout', 19)}</a>
       </header>
-      <div class="demo-bar"><span class="pill">Demo</span> Xem dưới vai trò
-        <select onchange="switchUser(this.value)">${DB.users.filter(u => u.status === 'active').map(u => `<option value="${u.id}" ${u.id === ME.id ? 'selected' : ''}>${esc(u.name)} (${u.role} · ${esc(u.ban.replace('Ban ', ''))})</option>`).join('')}</select>
-        <span class="muted">Dữ liệu chỉ lưu trong trình duyệt của máy này.</span><a onclick="resetDemo()">Nạp lại dữ liệu mẫu</a><a onclick="simulateError()">Giả lập lỗi mạng</a>
-        ${dele.length ? `<span class="tag warn">Đang được ủy quyền thay: ${dele.map(g => esc(uname(g.from))).join(', ')}</span>` : ''}
-      </div>
-      <div class="crumb">Trang chủ ${icon('chevron', 13)} <span>${PAGE_TITLES[ROUTE] || ''}</span></div>
-      <main class="content" id="content">${body}</main>
-    </div><div class="sideveil" onclick="toggleSide()"></div>${bottomNav()}</div>`;
+      <main class="content" id="content">${dele.length ? `<div class="note warn">Đang được ủy quyền thay: ${dele.map(g => esc(uname(g.from))).join(', ')}</div>` : ''}${body}</main>
+    </div>${view.panel ? view.panel() : ''}<div class="sideveil" onclick="toggleSide()"></div>${bottomNav()}</div>`;
   if (view.after) view.after();
   labelTables(document.getElementById('content'));
   // Điện thoại: thanh tab cuộn ngang, đưa tab đang mở vào khung nhìn
   document.querySelectorAll('#content .tabs').forEach(t => { const on = t.querySelector('a.on'); if (on) t.scrollLeft = on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; });
+  const nv = document.querySelector('.side nav'), cur = nv.querySelector('a.on'); cy = cur ? cur.offsetTop - nv.offsetTop : 0; nv.scrollTop = cur && (cy < NAV_Y || cy + cur.offsetHeight > NAV_Y + nv.clientHeight) ? cy - 60 : NAV_Y; nv.onscroll = () => { NAV_Y = nv.scrollTop; };
   if (LAST_HASH !== location.hash) { LAST_HASH = location.hash; window.scrollTo(0, 0); }
 }
-let LAST_HASH = '';
+let LAST_HASH = '', NAV_Y = 0; // NAV_Y: giữ vị trí cuộn của menu khi vẽ lại trang
 // Trên điện thoại mỗi dòng bảng hiện thành một thẻ: chép tên cột vào từng ô để CSS hiện nhãn (bảng ma trận vẫn cuộn ngang)
 function labelTables(root) {
   if (!root) return;

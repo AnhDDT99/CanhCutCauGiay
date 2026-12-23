@@ -4,12 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cánh Cụt Cầu Giấy - Quản lý (demo)</title>
+<link rel="icon" href="logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="modal"></div>
 <div id="toast"></div>
+<script>
+// Thiếu một file .js (mất mạng giữa chừng) thì báo tải lại, không để trang chạy nửa vời
+let LOAD_FAIL = false;
+window.addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') LOAD_FAIL = true; }, true);
+</script>
 <script src="data.js"></script>
 <script src="core.js"></script>
 <script src="views_1.js"></script>
@@ -20,6 +26,10 @@
 <script src="hoatdong.js"></script>
 <script src="gayquy.js"></script>
 <script src="taitro.js"></script>
-<script>init();</script>
+<script src="tongquan.js"></script>
+<script>
+if (LOAD_FAIL) document.getElementById('app').innerHTML = '<div class="login single"><div class="formside"><div class="box"><h1>Trang chưa tải đủ</h1><p class="sub">Kết nối bị gián đoạn khi mở trang. Dữ liệu của bạn vẫn còn nguyên.</p><button class="btn pri" onclick="location.reload()">Tải lại trang</button></div></div></div>';
+else init();
+</script>
 </body>
 </html>

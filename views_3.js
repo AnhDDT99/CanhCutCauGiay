@@ -94,7 +94,7 @@ function campDetail(c) {
     <div class="small muted">${icon('clock', 13)} ${fdt(e.start)} → ${fdt(e.end)} · ${icon('pin', 13)} ${esc(e.location)}</div>
     <div class="row" style="margin-top:4px">${tag(...stateOf(e))} ${feeTag(e)} ${e.fundraise ? tag('Gây quỹ tập thể', 'pri') : ''} ${evFull(e) ? tag('Đã đủ số lượng', 'bad') : e.regClosed ? tag('Đã khóa đăng ký') : ''} <span class="small">${quotaText(e)}</span> ${reg ? tag(reg.late ? 'Bạn đã đăng ký (muộn)' : 'Bạn đã đăng ký', reg.late ? 'warn' : 'ok') : ''}</div></div>
     <a class="btn sm" href="#events/${e.id}">${reg || !regOpen(e) ? 'Xem' : 'Xem & đăng ký'}</a></div>`; };
-  return `<a href="#campaigns">← Danh sách chiến dịch</a>
+  return `<a class="back" href="#campaigns">Danh sách chiến dịch</a>
     <div class="hero card"><div class="row between"><span>${tag(...stateOf(c))} <span class="small muted">${c.code}</span></span><div class="row">
       ${canEditCamp(c) ? `<button class="btn sm" onclick="campForm('${c.id}')">${icon('edit', 14)} Sửa chiến dịch</button>` : ''}
       ${canEditCamp(c) && c.status === 'open' ? `<button class="btn sm" onclick="completeCampaign('${c.id}')">Kết thúc chiến dịch</button>` : ''}
@@ -225,7 +225,7 @@ function qbAdd(label = '', type = 'text', options = '') {
 VIEWS.events = {
   render() {
     const e = evt(PARAM);
-    if (!e) return '<p>Không tìm thấy sự kiện.</p><a href="#campaigns">← Danh sách chiến dịch</a>';
+    if (!e) return '<p>Không tìm thấy sự kiện.</p><a class="back" href="#campaigns">Danh sách chiến dịch</a>';
     return eventDetail(e);
   }
 };
@@ -250,7 +250,7 @@ function eventDetail(e) {
       ${checkoutOpen(e, a) ? `<button class="btn" onclick="evCheckout('${e.id}')">${icon('out', 15)} Check-out</button>` : ''}`;
   else if (checkinOpen(e)) att = `<button class="btn ok" onclick="evCheckin('${e.id}')">${icon('pin', 15)} Check-in GPS</button><p class="small muted">Cần ở trong bán kính ${RADIUS} m quanh địa điểm.</p>`;
   else att = `<p class="small muted">${n < e.ciStart ? 'Nút check-in mở lúc ' + fdt(e.ciStart) + '.' : 'Đã hết giờ check-in. Nếu bạn có mặt mà chưa điểm danh, liên hệ Ban Nhân sự để check-in bù.'}</p>`;
-  return `<a href="#campaigns/${c.id}">← ${esc(c.name)}</a>
+  return `<a class="back" href="#campaigns/${c.id}">${esc(c.name)}</a>
     <div class="hero card"><div class="row between"><span>${tag(...stateOf(e))} ${evFull(e) ? tag('Đã đủ số lượng', 'bad') : ''} <span class="small muted">${e.code}</span></span><div class="row">
       ${canOpsEvent(e) && e.status === 'open' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">${icon('edit', 14)} ${canEditEvent(e) ? 'Sửa sự kiện' : 'Sửa thông tin vận hành'}</button><button class="btn sm" onclick="completeEvent('${e.id}')">Kết thúc sự kiện</button>` : ''}
       ${canEditEvent(e) && e.status === 'completed' ? `<button class="btn sm" onclick="eventForm('${c.id}','${e.id}')">${icon('edit', 14)} Sửa</button><button class="btn sm" onclick="reopen('event','${e.id}')">Mở lại</button>` : ''}</div></div>
@@ -495,7 +495,7 @@ function spaceDetail(s, sub = '', tid) {
     ${r.help || r.tags.length ? `<dt>Cần hỗ trợ</dt><dd>${esc(r.help)} ${r.tags.map(t => tag('@' + uname(t), 'pri')).join(' ')}</dd>` : ''}
     ${r.files.length ? `<dt>File đính kèm</dt><dd>${fileList(r.files)}</dd>` : ''}</dl></div>`;
   const member = s.members.includes(ME.id);
-  return `<a href="#kgbc">← Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">${icon('edit', 15)} Sửa / thêm người</button>` : ''}${member && !sub ? `<button class="btn pri" onclick="reportForm('${s.id}')">${icon('plus', 15)} Thêm báo cáo ngày</button>` : ''}</div></div>
+  return `<a class="back" href="#kgbc">Các KGBC</a><div class="row between" style="margin-top:8px"><h1>${esc(s.name)}</h1><div class="row">${canEditSpace(s) ? `<button class="btn" onclick="spaceForm('${s.id}')">${icon('edit', 15)} Sửa / thêm người</button>` : ''}${member && !sub ? `<button class="btn pri" onclick="reportForm('${s.id}')">${icon('plus', 15)} Thêm báo cáo ngày</button>` : ''}</div></div>
     ${member ? '' : '<div class="note warn small">Bạn chưa được add vào KGBC này. Super Admin vẫn xem được toàn bộ báo cáo nhưng không nộp báo cáo ở đây; muốn tham gia thì bấm "Sửa / thêm người" để tự add.</div>'}
     <p class="sub">${members.length} thành viên: ${members.map(id => esc(uname(id))).join(', ')}. Tạo bởi ${esc(uname(s.creator))}${s.editedAt ? ` · sửa lần cuối ${fdt(s.editedAt)} bởi ${esc(uname(s.editedBy))}` : ''} ${s.eventId ? '· sự kiện <a href="#events/' + s.eventId + '">' + esc((evt(s.eventId) || {}).name || '') + '</a>' : ''} ${spaceFlag(s) ? tag('Chưa add Admin/CHT', 'bad') : ''}</p>
     ${spaceTabs(s, sub)}` + (sub === 'tasks' ? spaceTasksHtml(s) : sub === 'files' ? spaceFilesHtml(s) : sub === 't' ? ((t => t ? taskDetail(s, t) : '<p>Không tìm thấy phiếu này.</p>')(DB.tasks.find(x => x.id === tid && x.spaceId === s.id))) : `
@@ -571,7 +571,7 @@ function complaintForm() {
 }
 function complaintDetail(k) {
   const handler = complaintHandlers(k).some(u => u.id === ME.id) || can('complaint.all');
-  return `<a href="#complaints">← Danh sách</a><div class="row between" style="margin-top:8px"><h1>${k.code} · ${esc(k.title)}</h1>${tag(...K_STATUS[k.status])}</div>
+  return `<a class="back" href="#complaints">Danh sách</a><div class="row between" style="margin-top:8px"><h1>${k.code} · ${esc(k.title)}</h1>${tag(...K_STATUS[k.status])}</div>
     <div class="flow">${Object.entries(K_STATUS).map(([s, l], i) => `${i ? '<span class="ar">→</span>' : ''}<span class="st ${s === k.status ? 'cur' : (s === 'moi' || (s === 'dang_trao_doi' && k.status !== 'moi')) ? 'done' : ''}">${l[0]}</span>`).join('')}</div>
     <div class="grid g2"><div class="card"><p class="small">Người gửi: <b>${senderName(k)}</b> · ${fdt(k.at)}<br>Đối tượng: ${k.targetUid ? esc(uname(k.targetUid)) : esc(k.targetText) || '—'}<br>Cấp xử lý: ${k.level === 'ban' ? esc(k.ban) + (k.addedBtt ? ' (đã thêm BTT)' : ' (BTT không thấy)') : 'Ban Thường trực'}<br>Người xử lý: ${complaintHandlers(k).map(u => esc(u.name)).join(', ')}</p>
       <div class="note">${esc(k.content)}</div>

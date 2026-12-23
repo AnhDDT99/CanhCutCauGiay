@@ -57,10 +57,10 @@ VIEWS.dashboard = {
       ['flag', 'Chiến dịch đang mở', DB.campaigns.filter(c => c.status === 'open').length, `${DB.events.filter(e => e.status === 'open' && e.end > now).length} sự kiện sắp/đang diễn ra`],
       ['file', 'Phiếu đang chờ duyệt', DB.vouchers.filter(x => x.status === 'cho_duyet' && voucherVisible(x)).length, 'trong phạm vi bạn được xem']
     ];
-    return `<h1>Xin chào, ${esc(ME.name)}</h1><p class="sub">${ROLES[ME.role]} · ${esc(ME.ban)}</p>
-      <div class="grid g4" style="margin-bottom:18px">${stats.map(s => `<div class="stat"><div><div class="k">${s[1]}</div><div class="v">${s[2]}</div><div class="s">${s[3]}</div></div><span class="chip">${icon(s[0], 20)}</span></div>`).join('')}</div>
+    return `<h1>Xin chào, ${esc(ME.name)}</h1><p class="sub">${ROLES[ME.role]} · ${esc(ME.ban)}${todo.length ? ` · <a onclick="document.getElementById('todo').scrollIntoView({behavior:'smooth',block:'center'})">${todo.length} việc cần làm</a>` : ''}</p>${dashTop()}${dashCharts()}
+      <div class="grid g4" style="margin-bottom:20px">${stats.map(s => `<div class="stat"><div><div class="k">${s[1]}</div><div class="v">${s[2]}</div><div class="s">${s[3]}</div></div><span class="chip">${icon(s[0], 20)}</span></div>`).join('')}</div>
       <div class="grid g2">
-        <div class="card"><h2>Việc cần làm của bạn</h2>${todo.length ? `<ul class="todo">${todo.join('')}</ul>` : '<p class="muted">Không có việc tồn đọng</p>'}</div>
+        <div class="card" id="todo"><h2>Việc cần làm của bạn</h2>${todo.length ? `<ul class="todo">${todo.join('')}</ul>` : '<p class="muted">Không có việc tồn đọng</p>'}</div>
         <div class="card"><h2>Thông báo mới</h2>${DB.notifs.filter(n => n.uid === ME.id).slice(0, 6).map(n => `<div class="nrow"><a onclick="openNotif('${n.id}')">${n.read ? '' : '<span class="dot"></span>'}${esc(n.text)}</a><div class="small muted">${fdt(n.at)}</div></div>`).join('') || '<p class="muted">Chưa có thông báo</p>'}</div>
       </div>`;
   }
@@ -351,8 +351,8 @@ VIEWS.audit = {
     if (!tabs.length) return '<p>Bạn không có quyền xem trang này.</p>';
     const tab = tabs.some(t => t[0] === PARAM) ? PARAM : tabs[0][0];
     let body;
-    if (tab === 'errors') body = `<p class="small muted">Khi người dùng gặp lỗi mạng hoặc lỗi máy chủ, hệ thống báo cho họ và CC thông báo cho người có quyền "Nhận CC khi hệ thống báo lỗi" (mặc định CHT, Super Admin).</p>
-      <div class="tw"><table class="t"><tr><th>Thời gian</th><th>Người gặp lỗi</th><th>Ở đâu</th><th>Lỗi</th></tr>${DB.errors.map(e => `<tr><td class="small">${fdt(e.at)}</td><td>${esc(uname(e.uid))}</td><td>${esc(e.where)}</td><td class="small">${esc(e.msg)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có lỗi nào. Thử bấm "Giả lập lỗi mạng" trên thanh Demo.</td></tr>'}</table></div>`;
+    if (tab === 'errors') body = `<p class="small muted">Khi người dùng gặp lỗi mạng hoặc lỗi máy chủ, hệ thống báo cho họ và CC thông báo cho người có quyền "Nhận CC khi hệ thống báo lỗi" (mặc định CHT, Super Admin).</p><button class="btn sm" style="margin-bottom:14px" onclick="simulateError()">Giả lập lỗi mạng</button>
+      <div class="tw"><table class="t"><tr><th>Thời gian</th><th>Người gặp lỗi</th><th>Ở đâu</th><th>Lỗi</th></tr>${DB.errors.map(e => `<tr><td class="small">${fdt(e.at)}</td><td>${esc(uname(e.uid))}</td><td>${esc(e.where)}</td><td class="small">${esc(e.msg)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Chưa có lỗi nào. Bấm "Giả lập lỗi mạng" ở trên để thử.</td></tr>'}</table></div>`;
     else {
       const f = UI.aud, from = f.from ? new Date(f.from).getTime() : 0, to = f.to ? new Date(f.to).getTime() + 86400000 : Infinity;
       const list = DB.audit.filter(a => (!f.uid || a.uid === f.uid) && a.at >= from && a.at < to && (!f.q || (a.action + a.detail).toLowerCase().includes(f.q.toLowerCase())));
