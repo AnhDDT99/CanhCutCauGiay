@@ -530,7 +530,8 @@ function reportForm(sid, rid) {
 }
 
 // ---------- Khiếu nại / phản ánh ----------
-const K_STATUS = { moi: ['Mới tiếp nhận', 'warn'], dang_trao_doi: ['Đang trao đổi', 'pri'], da_xac_nhan: ['Đã xác nhận', 'ok'], tu_choi: ['Từ chối', 'bad'] };
+const K_STATUS = { moi: ['Mới tiếp nhận', 'warn'], dang_trao_doi: ['Đang trao đổi', 'pri'], da_xac_nhan: ['Đã xử lý xong', 'ok'], tu_choi: ['Từ chối', 'bad'] };
+const kEnd = k => ['da_xac_nhan', 'tu_choi'].includes(k.status); // có kết quả là khóa, không đổi lại
 function complaintHandlers(k) {
   return DB.users.filter(u => u.status === 'active' && u.id !== k.targetUid && (
     (k.level === 'ban' && u.ban === k.ban && leadsBan(u, k.ban) && u.role !== 'SA') || ((k.level === 'btt' || k.addedBtt) && isBTT(u))));
@@ -579,57 +580,57 @@ function complaintForm() {
     } }]);
 }
 function complaintDetail(k) {
-  const handler = kCanHandle(k), end = ['da_xac_nhan', 'tu_choi'].includes(k.status), base = complaintHandlers(k);
-  // Đã xác nhận và Từ chối là hai kết quả khác nhau nên chỉ hiện một bước cuối
+  const end = kEnd(k), handler = kCanHandle(k) && !end, base = complaintHandlers(k);
+  // Đã xử lý xong và Từ chối là hai kết quả khác nhau nên chỉ hiện một bước cuối
   const steps = [['moi', K_STATUS.moi[0]], ['dang_trao_doi', K_STATUS.dang_trao_doi[0]], end ? [k.status, K_STATUS[k.status][0]] : ['', 'Kết quả']], at = end ? 2 : k.status === 'moi' ? 0 : 1;
   const person = (u, note, x) => `<div class="kper">${ava(u)}<div><b>${esc(u.name)}</b><div class="small muted">${note}</div></div>${x && handler ? `<button class="btn sm" onclick="kRemove('${k.id}','${u.id}')">Gỡ</button>` : ''}</div>`;
-  const msg = m => m.sys ? `<div class="msg sys"><small>${esc(m.text)} · ${fdt(m.at)}</small></div>` : `<div class="msg ${m.uid === ME.id ? 'mine' : ''}"><div class="b">${esc(m.text)}</div><small>${m.uid === k.from ? senderName(k) : esc(uname(m.uid))} · ${fdt(m.at)}</small></div>`;
+  const talk = k.messages.filter(m => !m.sys), log = k.messages.filter(m => m.sys);
+  const msg = m => `<div class="msg ${m.uid === ME.id ? 'mine' : ''}"><div class="b">${esc(m.text)}</div><small>${m.uid === k.from ? senderName(k) : esc(uname(m.uid))} · ${fdt(m.at)}</small></div>`;
   return `<a class="back" href="#complaints">Danh sách</a><div class="row between" style="margin-top:8px"><h1>${k.code} · ${esc(k.title)}</h1>${tag(...K_STATUS[k.status])}</div>
     <div class="flow">${steps.map((s, i) => `${i ? '<span class="ar">→</span>' : ''}<span class="st ${i === at ? 'cur' : i < at ? 'done' : ''}">${s[1]}</span>`).join('')}</div>
-    <div class="grid g2"><div><div class="card"><p class="small">Người gửi: <b>${senderName(k)}</b> · ${fdt(k.at)}<br>Đối tượng: ${k.targetUid ? esc(uname(k.targetUid)) : esc(k.targetText) || '—'}<br>Cấp xử lý: ${k.level === 'ban' ? esc(k.ban) + (k.addedBtt ? ' (đã thêm BTT)' : ' (BTT không thấy)') : 'Ban Thường trực'}</p>
+    <div class="grid g2"><div><div class="card"><p class="small">Người gửi: <b>${senderName(k)}</b> · ${fdt(k.at)}<br>Đối tượng: ${k.targetUid ? esc(uname(k.targetUid)) : esc(k.targetText) || '—'}<br>Cấp xử lý: ${k.level === 'ban' ? esc(k.ban) + (k.addedBtt ? ' (đã thêm BTT)' : '') : 'Ban Thường trực'}</p>
       <div class="note">${esc(k.content)}</div>
-      ${handler ? `<div class="row kact">${end ? `<button class="btn" onclick="setKStatus('${k.id}','dang_trao_doi')">Mở lại để trao đổi tiếp</button>`
-        : `${k.status === 'moi' ? `<button class="btn" onclick="setKStatus('${k.id}','dang_trao_doi')">Bắt đầu trao đổi</button>` : ''}<button class="btn ok" onclick="kFinish('${k.id}','da_xac_nhan')">Xác nhận</button><button class="btn bad" onclick="kFinish('${k.id}','tu_choi')">Từ chối</button>`}</div>` : ''}</div>
-      <div class="card"><div class="row between"><h2 style="margin:0">Người xử lý</h2>${handler ? `<button class="btn pri" onclick="kInvite('${k.id}')">Mời thêm người</button>` : ''}</div>
-        <div style="margin-top:10px">${base.map(u => person(u, `${ROLES[u.role]} · ${k.level === 'ban' && u.ban === k.ban ? esc(k.ban) : 'Ban Thường trực'}`)).join('')}${kExtra(k).filter(x => !base.some(u => u.id === x.uid)).map(x => person(user(x.uid), `${K_ROLE[x.role]} · ${esc(user(x.uid).ban)}`, x)).join('') || (base.length ? '' : '<p class="muted small">Chưa có ai xử lý</p>')}</div>
-        ${handler && k.level === 'ban' && !k.addedBtt ? `<button class="btn" style="margin-top:12px" onclick="addBtt('${k.id}')">Thêm cả Ban Thường trực</button>` : ''}</div></div>
-    <div class="card"><h2>Trao đổi</h2><div class="chat" id="chatbox">${k.messages.map(msg).join('') || '<p class="muted small">Chưa có trao đổi</p>'}</div>
+      ${end && k.result ? `<div class="kres ${k.status === 'tu_choi' ? 'no' : ''}"><b>${K_STATUS[k.status][0]}</b><div>${k.status === 'tu_choi' ? 'Người từ chối' : 'Người xác nhận'}: <b>${esc(uname(k.result.uid))}</b> · ${fdt(k.result.at)}</div>${k.result.note ? `<div>${esc(k.result.note)}</div>` : ''}</div>` : ''}
+      ${handler ? `<div class="row kact">${k.status === 'moi' ? `<button class="btn" onclick="setKStatus('${k.id}','dang_trao_doi')">Bắt đầu trao đổi</button>` : ''}<button class="btn ok" onclick="kFinish('${k.id}','da_xac_nhan')">Xác nhận đã xử lý xong</button><button class="btn bad" onclick="kFinish('${k.id}','tu_choi')">Từ chối</button></div>` : ''}</div>
+      <div class="card"><div class="row between"><h2 style="margin:0">Người tham gia</h2>${handler ? `<button class="btn pri" onclick="kInvite('${k.id}')">Thêm người vào xử lý</button>` : ''}</div>
+        <div style="margin-top:10px">${base.map(u => person(u, `${ROLES[u.role]} · ${k.level === 'ban' && u.ban === k.ban ? esc(k.ban) : 'Ban Thường trực'}`)).join('')}${kExtra(k).filter(x => !base.some(u => u.id === x.uid)).map(x => person(user(x.uid), `${K_ROLE[x.role]} · ${esc(user(x.uid).ban)}`, x)).join('') || (base.length ? '' : '<p class="muted small">Chưa có ai xử lý</p>')}</div></div>
+      <div class="card"><h2>Lịch sử xử lý</h2>${`<div class="klog"><span>${fdt(k.at)}</span><div>${senderName(k)} gửi phản ánh</div></div>` + log.map(m => `<div class="klog"><span>${fdt(m.at)}</span><div>${esc(m.text)}</div></div>`).join('')}</div></div>
+    <div class="card"><h2>Trao đổi</h2><div class="chat" id="chatbox">${talk.map(msg).join('') || '<p class="muted small">Chưa có trao đổi</p>'}</div>
       <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="km_t" placeholder="Nhập tin nhắn…" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')sendKMsg('${k.id}')"><button class="btn pri" onclick="sendKMsg('${k.id}')">Gửi</button></div></div></div>`;
 }
 const cplOf = id => DB.complaints.find(x => x.id === id);
 function sendKMsg(id) {
   const k = cplOf(id), t = v('km_t'); if (!t || !complaintVisible(k)) return;
-  k.messages.push({ uid: ME.id, text: t, at: Date.now() }); if (k.status === 'moi' && ME.id !== k.from) k.status = 'dang_trao_doi';
+  if (k.status === 'moi' && ME.id !== k.from) { k.status = 'dang_trao_doi'; kSys(k, `${uname(ME.id)} trả lời, bắt đầu trao đổi`); }
+  k.messages.push({ uid: ME.id, text: t, at: Date.now() });
   notify(kPeople(k), `Khiếu nại ${k.code} có trao đổi mới`, 'complaints/' + k.id);
   save(); render(); const c = document.getElementById('chatbox'); if (c) c.scrollTop = c.scrollHeight;
 }
 function setKStatus(id, s, note = '') {
   const k = cplOf(id); if (!kCanHandle(k)) return toast('Bạn không xử lý phản ánh này');
-  k.status = s; const txt = K_STATUS[s][0] + (note ? ': ' + note : '');
-  kSys(k, `${uname(ME.id)} chuyển sang "${K_STATUS[s][0]}"${note ? ': ' + note : ''}`);
+  if (kEnd(k)) return toast(`${k.code} đã có kết quả, không đổi được nữa`);
+  k.status = s; if (kEnd(k)) k.result = { uid: ME.id, at: Date.now(), note }; const txt = K_STATUS[s][0] + (note ? ': ' + note : '');
+  kSys(k, `${uname(ME.id)} ${{ dang_trao_doi: 'bắt đầu trao đổi', da_xac_nhan: 'xác nhận đã xử lý xong', tu_choi: 'từ chối phản ánh' }[s]}${note ? ': ' + note : ''}`);
   notify(kPeople(k), `Khiếu nại ${k.code}: ${txt}`, 'complaints/' + k.id); audit('Cập nhật khiếu nại', `${k.code}: ${txt}`); save(); render();
 }
 function kFinish(id, s) {
   const no = s === 'tu_choi';
-  modal(no ? 'Từ chối phản ánh' : 'Xác nhận phản ánh', `<p class="small">${no ? 'Phản ánh không đúng hoặc không xử lý được. Người gửi sẽ nhận được lý do.' : 'Phản ánh đúng và đã có hướng giải quyết. Người gửi sẽ nhận được kết quả.'}</p><label>${no ? 'Lý do từ chối' : 'Kết quả, hướng giải quyết (không bắt buộc)'}</label><textarea id="kn_n"></textarea>`,
-    [{ label: no ? 'Từ chối' : 'Xác nhận', cls: no ? 'bad' : 'ok', run() { const n = v('kn_n'); if (no && !n) { toast('Nhập lý do từ chối'); return false; } setKStatus(id, s, n); } }]);
-}
-function addBtt(id) {
-  const k = cplOf(id); if (!kCanHandle(k)) return;
-  k.addedBtt = true; kSys(k, `${uname(ME.id)} đã thêm Ban Thường trực vào xử lý`);
-  notify(DB.users.filter(u => isBTT(u) && u.id !== ME.id && u.id !== k.targetUid).map(u => u.id), `Bạn được thêm vào xử lý khiếu nại ${k.code}`, 'complaints/' + k.id); audit('Thêm BTT vào khiếu nại', k.code); save(); render();
+  modal(no ? 'Từ chối phản ánh' : 'Xác nhận đã xử lý xong', `<label>${no ? 'Lý do từ chối' : 'Kết quả, đã xử lý thế nào'}</label><textarea id="kn_n"></textarea>
+    <div class="note warn small">Bấm xong là khóa kết quả, <b>không đổi lại được</b>. Hệ thống ghi tên bạn, thời gian và nội dung trên vào lịch sử, người gửi sẽ thấy.</div>`,
+    [{ label: no ? 'Từ chối' : 'Xác nhận đã xử lý xong', cls: no ? 'bad' : 'ok', run() { const n = v('kn_n'); if (!n) { toast(no ? 'Nhập lý do từ chối' : 'Nhập kết quả xử lý'); return false; } setKStatus(id, s, n); } }]);
 }
 function kInvite(id) {
-  const k = cplOf(id); if (!kCanHandle(k)) return toast('Bạn không xử lý phản ánh này');
+  const k = cplOf(id); if (!kCanHandle(k) || kEnd(k)) return toast('Không thêm người vào phản ánh này được');
   const base = complaintHandlers(k).map(u => u.id), hidden = k.anonymous && k.from !== ME.id && !can('complaint.trace');
   // Phản ánh ẩn danh: vẫn để người gửi trong danh sách, vì thiếu đúng một tên là lộ danh tính
   const cand = DB.users.filter(u => u.status === 'active' && u.id !== ME.id && !base.includes(u.id) && !kInvited(k, u.id) && (hidden || u.id !== k.from));
-  modal('Mời người vào khiếu nại ' + k.code, `<label>Họ được làm gì</label><select id="ki_r">${opts([['xl', 'Cùng xử lý: trao đổi, xác nhận hoặc từ chối, mời thêm người'], ['yk', 'Chỉ trao đổi: đọc và nhắn tin (người liên quan, người làm chứng)']])}</select>
-    <div class="row between" style="margin-top:12px"><label style="margin:0">Chọn người</label><input id="ki_q" placeholder="Lọc tên, mã TNV, ban" style="max-width:220px" oninput="const q=this.value.toLowerCase();document.querySelectorAll('.kirow').forEach(r=>r.style.display=r.dataset.k.includes(q)?'':'none')"></div>
-    <div class="pick">${cand.map(u => `<label class="chk kirow" data-k="${esc((u.name + ' ' + (u.code || '') + ' ' + u.ban + ' ' + u.role).toLowerCase())}"><input type="checkbox" class="kim" value="${u.id}"> ${esc(who(u))} <span class="muted">${u.role} · ${esc(u.ban)}${u.id === k.targetUid ? ' · người bị phản ánh' : ''}${can('view.complaints', u) ? '' : ' · chưa được mở mục Khiếu nại'}</span></label>`).join('') || '<p class="muted small">Mọi người đều đã tham gia</p>'}</div>
+  modal('Thêm người vào khiếu nại ' + k.code, `<label>Họ được làm gì</label><select id="ki_r">${opts([['xl', 'Cùng xử lý: trao đổi, xác nhận hoặc từ chối, mời thêm người'], ['yk', 'Chỉ trao đổi: đọc và nhắn tin (người liên quan, người làm chứng)']])}</select>
+    <div class="row between" style="margin-top:12px"><label style="margin:0">Chọn bất kỳ ai, kể cả người liên quan</label><input id="ki_q" placeholder="Lọc tên, mã TNV, ban" style="max-width:220px" oninput="const q=this.value.toLowerCase();document.querySelectorAll('.kirow').forEach(r=>r.style.display=r.dataset.k.includes(q)?'':'none')"></div>
+    <div class="pick">${cand.map(u => `<label class="chk kirow" data-k="${esc((u.name + ' ' + (u.code || '') + ' ' + u.ban + ' ' + u.role).toLowerCase())}"><input type="checkbox" class="kim" value="${u.id}" data-btt="${isBTT(u) ? 1 : ''}"> ${esc(who(u))} <span class="muted">${u.role} · ${esc(u.ban)}${u.id === k.targetUid ? ' · người bị phản ánh' : ''}${can('view.complaints', u) ? '' : ' · chưa được mở mục Khiếu nại'}</span></label>`).join('') || '<p class="muted small">Mọi người đều đã tham gia</p>'}</div>
+    ${cand.some(isBTT) ? `<button class="btn sm" style="margin-top:10px" onclick="document.querySelectorAll('.kim[data-btt=&quot;1&quot;]').forEach(c=>c.checked=true)">Chọn cả Ban Thường trực</button>` : ''}
     <label>Lời nhắn (không bắt buộc)</label><input id="ki_n" placeholder="VD: nhờ bạn kiểm tra phiếu chi này">
     <div class="note warn small">Người được mời đọc được toàn bộ nội dung và các trao đổi trước đó.${k.anonymous ? ' Tên người gửi vẫn được ẩn.' : ''}${k.targetUid ? ' Người bị phản ánh chỉ được mời ở mức "Chỉ trao đổi".' : ''}</div>`,
-    [{ label: 'Mời', run() {
+    [{ label: 'Thêm vào', run() {
       const ids = [...document.querySelectorAll('.kim:checked')].map(c => c.value), role = v('ki_r'), n = v('ki_n');
       if (!ids.length) { toast('Chọn ít nhất một người'); return false; }
       if (role === 'xl' && ids.includes(k.targetUid)) { toast('Người bị phản ánh không được xử lý phản ánh về mình, chỉ mời trao đổi được'); return false; }
@@ -637,11 +638,11 @@ function kInvite(id) {
       const names = ids.map(uname).join(', '), what = role === 'xl' ? 'cùng xử lý' : 'trao đổi';
       kSys(k, `${uname(ME.id)} mời ${names} vào ${what}${n ? ': ' + n : ''}`);
       notify(ids, `${uname(ME.id)} mời bạn vào ${what} khiếu nại ${k.code}${n ? ': ' + n : ''}`, 'complaints/' + k.id);
-      audit('Mời người vào khiếu nại', `${k.code}: ${names} (${what})`); toast(`Đã mời ${ids.length} người`);
+      audit('Mời người vào khiếu nại', `${k.code}: ${names} (${what})`); toast(`Đã thêm ${ids.length} người`);
     } }]);
 }
 function kRemove(id, uid) {
-  const k = cplOf(id); if (!kCanHandle(k)) return;
+  const k = cplOf(id); if (!kCanHandle(k) || kEnd(k)) return;
   modal('Gỡ người khỏi khiếu nại', `<p>Gỡ <b>${esc(uname(uid))}</b> khỏi ${k.code}? Tin nhắn cũ vẫn giữ lại, người này không xem được nữa.</p>`, [{ label: 'Gỡ', cls: 'bad', run() {
     k.extra = k.extra.filter(x => x.uid !== uid); kSys(k, `${uname(ME.id)} đã gỡ ${uname(uid)}`);
     notify([uid].filter(x => x !== ME.id), `Bạn đã được gỡ khỏi khiếu nại ${k.code}`, 'complaints'); audit('Gỡ người khỏi khiếu nại', `${k.code}: ${uname(uid)}`);
@@ -669,7 +670,7 @@ VIEWS.help = {
       ['KPI và gây quỹ tập thể', 'Kho & bán hàng → "KPI & gây quỹ tập thể": chỉ tiêu của bạn, đã bán bao nhiêu, còn thiếu bao nhiêu. Tham gia buổi gây quỹ tập thể thì tiền thu được chia đều và trừ vào chỉ tiêu.'],
       ['Nhà tài trợ', 'Thêm nhà tài trợ bạn đang liên hệ, ghi nhật ký, ghi khoản cam kết hoặc đã nhận. Hiện kim do Ban Tài chính xác nhận; hiện vật quy đổi ra tiền để xếp hạng.'],
       ['Phiếu bù', 'Khi kho mất, hỏng hàng hoặc tiền bị thiếu, Ban Hậu cần hoặc Ban Tài chính lập phiếu bù. Nếu bạn là người bù thì phiếu hiện ở Kho & bán hàng → Phiếu bù và trong các khoản cần đóng.'],
-      ['Khiếu nại', 'Gửi bất kỳ lúc nào, có thể ẩn danh. Gửi cấp Ban để TB/PB xử lý, hoặc vượt cấp lên Ban Thường trực. Trạng thái: Mới tiếp nhận → Đang trao đổi → Đã xác nhận / Từ chối.'],
+      ['Khiếu nại', 'Gửi bất kỳ lúc nào, có thể ẩn danh. Gửi cấp Ban để TB/PB xử lý, hoặc vượt cấp lên Ban Thường trực. Người xử lý thêm được bất kỳ ai vào, kể cả người liên quan. Trạng thái: Mới tiếp nhận, Đang trao đổi, rồi Đã xử lý xong hoặc Từ chối. Có kết quả là khóa, lịch sử ghi rõ ai xác nhận.'],
       ['Đóng quỹ, tiền tham gia, khoản thu', 'Tài chính → "Đóng quỹ & tiền tham gia". Đăng ký hoạt động quý thì đóng quỹ quý (phần Chi hội vào Quỹ chi hội, phần Hội được thu hộ và để riêng); sự kiện có thu tiền tham gia thì đóng thêm (tiền này chỉ dùng cho ăn uống, đi lại, sinh hoạt TNV); Ban Tài chính có thể tạo khoản thu khác. Đóng xong bấm "Tôi đã đóng", Ban Tài chính kiểm tra rồi xác nhận. Bạn chỉ thấy khoản của mình, không thấy quỹ chung.'],
       ['Quỹ & các túi tiền (Ban Tài chính)', 'Tài chính → "Quỹ & các túi tiền": Quỹ chi hội tách theo nguồn (quỹ TNV đóng, tài trợ, bán hàng, dư chuyển về…), tiền tham gia của TNV theo từng sự kiện, kinh phí từng chương trình, khoản thu giữ riêng. "Chuyển / cấp tiền" ghi rõ từ túi nào sang túi nào. Phiếu thu/chi và sổ quỹ chọn túi tiền.'],
       ['TNV ngoài', 'Ở trang sự kiện, người quản lý đăng ký bấm "Thêm TNV ngoài" (người không có tài khoản). Ban Tài chính bấm "Ghi nhận đã thu" khi họ nộp tiền tham gia.'],

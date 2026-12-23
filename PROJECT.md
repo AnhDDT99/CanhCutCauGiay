@@ -135,7 +135,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 ### 3.8 Khiếu nại / phản ánh
 - Gửi bất kỳ lúc nào; đối tượng chọn người (kể cả CHT/CHP) hoặc nhập text.
 - **Mời thêm người** (`k.extra`, `kInvite`): người đang xử lý mời bất kỳ ai, mức "cùng xử lý" hoặc "chỉ trao đổi"; người bị phản ánh chỉ được mời trao đổi; gỡ được. Người được mời đọc cả trao đổi cũ. Phản ánh ẩn danh thì danh sách mời vẫn có tên người gửi (tránh lộ do thiếu tên) và người gửi không tự xử lý được.
-- Trạng thái đổi bằng **nút** (Bắt đầu trao đổi, Xác nhận, Từ chối phải có lý do, Mở lại), không dùng ô chọn. Mọi thay đổi ghi vào khung trao đổi và báo cho tất cả người tham gia.
+- Trạng thái đổi bằng **nút** (Bắt đầu trao đổi, Xác nhận đã xử lý xong, Từ chối), không dùng ô chọn. **Có kết quả là khóa** (`kEnd`): không đổi trạng thái, không thêm / gỡ người; vẫn nhắn tin được. Kết quả bắt buộc ghi nội dung, lưu ở `k.result = { uid, at, note }` và hiện rõ ai xác nhận, lúc nào. Mọi thao tác nằm trong "Lịch sử xử lý" (tin có `sys: true`), Audit log cũng ghi, và báo cho mọi người tham gia.
 - Ẩn danh với người bị phản ánh và người ngoài; **SA và CHT xem được danh tính thật**.
 - Cấp Ban → TB/PB xử lý, BTT không thấy trừ khi được add. Vượt cấp → BTT xử lý. SA/Admin thấy tất cả.
 - Trạng thái: **Mới tiếp nhận → Đang trao đổi → Đã xác nhận / Từ chối**. Có khung chat.
