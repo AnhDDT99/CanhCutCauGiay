@@ -80,7 +80,7 @@ VIEWS.campaigns = {
     const c = camp(PARAM);
     if (c) return campDetail(c);
     const list = DB.campaigns.filter(termVisible).sort((a, b) => (a.status === 'completed') - (b.status === 'completed') || a.start - b.start);
-    return `<div class="row between"><div><h1>Chiến dịch & sự kiện</h1><p class="sub">Chiến dịch là khung lớn; bên trong có các sự kiện con để TNV đăng ký và điểm danh.</p></div>${can('campaign.create') ? `<button class="btn pri" onclick="campForm()">${icon('plus', 15)} Tạo chiến dịch</button>` : ''}</div>
+    return `<div class="row between"><div><h1>Chiến dịch & sự kiện</h1><p class="sub">Chiến dịch là khung lớn; bên trong có các sự kiện con để TNV đăng ký và điểm danh.</p></div>${can('campaign.create') ? `<button class="btn pri" onclick="campForm()">${icon('plus', 15)} Tạo chiến dịch</button>` : ''}</div>${campDash()}
       <div class="grid g3">${list.map(c => { const evs = campEvents(c), mine = evs.filter(e => e.regs.some(r => r.uid === ME.id)).length; return `<div class="card ccard"><div class="row between"><span>${tag(...stateOf(c))}</span><span class="small muted">${c.code}</span></div>
         <h2 style="margin-top:8px"><a href="#campaigns/${c.id}">${esc(c.name)}</a></h2><div class="small muted">${icon('calendar', 14)} ${fd(c.start)} → ${fd(c.end)}${c.fundGoal && seesMoney() ? `<br>${icon('wallet', 14)} Mục tiêu gây quỹ ${money(c.fundGoal)}` : ''}</div>
         <div class="row" style="margin-top:10px"><span class="small">${evs.length ? evs.length + ' sự kiện' : 'Chưa có sự kiện con'}</span><span style="flex:1"></span>${mine ? tag(`Bạn đăng ký ${mine} sự kiện`, 'ok') : ''}</div>
@@ -443,7 +443,7 @@ VIEWS.kgbc = {
       <div class="small muted" style="margin-top:6px">${link(x)} · Tạo bởi ${esc(uname(x.creator))} · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo · ${spaceTasks(x).length} phiếu nộp</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`;
     return `<div class="row between"><div><h1>Báo cáo công việc</h1><p class="sub">Không gian báo cáo (KGBC) theo sự kiện, họp thường kỳ hoặc đội. Mỗi KGBC có báo cáo ngày, phiếu nộp công việc / kế hoạch và nơi tổng hợp link, file. TNV báo trong ban, TB/PB báo trong BCH, BTT báo trong BTT.</p></div>${can('report_space.create') ? `<button class="btn pri" onclick="spaceForm()">${icon('plus', 15)} Tạo KGBC</button>` : ''}</div>
       ${s && !s.members.includes(ME.id) ? '<div class="note warn">Bạn không phải thành viên KGBC này nên chỉ xem được thông tin tổng quát.</div>' : ''}
-      ${myTasksHtml()}<h3>KGBC của tôi</h3><div class="grid g2">${mine.map(card).join('') || '<p class="muted">Bạn chưa thuộc KGBC nào</p>'}</div>
+      ${kgbcDash()}${myTasksHtml()}<h3>KGBC của tôi</h3><div class="grid g2">${mine.map(card).join('') || '<p class="muted">Bạn chưa thuộc KGBC nào</p>'}</div>
       ${others.length ? `<h3>KGBC khác ${ME.role === 'SA' ? '(bạn chưa được add; Super Admin vẫn mở xem được đầy đủ)' : '(bạn chưa được add nên chỉ xem thông tin tổng quát)'}</h3><div class="grid g2">${others.map(x => `<div class="card" style="margin:0"><div class="row between">${ME.role === 'SA' ? `<a href="#kgbc/${x.id}"><b>${esc(x.name)}</b></a>` : `<b>${esc(x.name)}</b>`}${spaceFlag(x) ? tag('Vi phạm', 'bad') : ''}</div><div class="small muted" style="margin-top:6px">Người tạo: ${esc(uname(x.creator))} (${esc((user(x.creator) || {}).ban || '')}) · ${x.members.length} thành viên · ${DB.reports.filter(r => r.spaceId === x.id).length} báo cáo</div>${editBtn(x) ? `<div style="margin-top:8px">${editBtn(x)}</div>` : ''}</div>`).join('')}</div>` : ''}`;
   }
 };
@@ -550,7 +550,7 @@ VIEWS.complaints = {
     const k = DB.complaints.find(x => x.id === PARAM);
     if (k && complaintVisible(k)) return complaintDetail(k);
     const list = DB.complaints.filter(termVisible).filter(x => complaintVisible(x)).sort((a, b) => b.at - a.at);
-    return `<div class="row between"><div><h1>Khiếu nại / phản ánh</h1><p class="sub">Ai cũng gửi được, bất kỳ lúc nào. Có thể ẩn danh với người bị phản ánh và người ngoài; SA và CHT vẫn xem được danh tính.</p></div><button class="btn pri" onclick="complaintForm()">${icon('plus', 15)} Gửi phản ánh</button></div>
+    return `<div class="row between"><div><h1>Khiếu nại / phản ánh</h1><p class="sub">Ai cũng gửi được, bất kỳ lúc nào. Có thể ẩn danh với người bị phản ánh và người ngoài; SA và CHT vẫn xem được danh tính.</p></div><button class="btn pri" onclick="complaintForm()">${icon('plus', 15)} Gửi phản ánh</button></div>${complaintDash(list)}
       <div class="tw"><table class="t"><tr><th>Mã</th><th>Tiêu đề</th><th>Người gửi</th><th>Đối tượng</th><th>Cấp xử lý</th><th>Trạng thái</th></tr>
       ${list.map(x => `<tr><td><a href="#complaints/${x.id}">${x.code}</a></td><td><a href="#complaints/${x.id}">${esc(x.title)}</a><div class="small muted">${fdt(x.at)} · ${x.messages.length} trao đổi</div></td><td>${senderName(x)}</td>
         <td>${x.targetUid ? esc(uname(x.targetUid)) : esc(x.targetText)}</td><td>${x.level === 'ban' ? esc(x.ban) + (x.addedBtt ? ' + BTT' : '') : tag('Vượt cấp: BTT', 'warn')}</td><td>${tag(...K_STATUS[x.status])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Không có khiếu nại nào bạn được xem</td></tr>'}</table></div>`;

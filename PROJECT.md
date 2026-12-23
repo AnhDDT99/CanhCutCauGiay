@@ -9,7 +9,7 @@
 - Nguồn yêu cầu: đặc tả 9 module + cuộc phỏng vấn BA → **Master Spec V1.0** + các cập nhật sau đó + "6 điểm chốt cuối cùng". Phần 3 bên dưới là bản tóm tắt đã chốt.
 - Mục tiêu của thư mục này: **demo giao diện chạy hoàn toàn trên máy** để xem luồng nghiệp vụ, trước khi làm bản thật (dự kiến Next.js + Supabase).
 - **Riêng tư:** mọi thứ để local. Không đẩy lên claude.ai (artifact, docs), không upload. Dữ liệu demo chỉ nằm trong localStorage của trình duyệt trên máy này.
-- Giao diện (v13, theo video mẫu "Financial CRM" người dùng gửi, **màu lấy từ logo**): khung trắng bo tròn trên nền xanh nhạt, thẻ trắng không viền, thẻ thành viên màu đậm nhô ra mép menu, cột bên phải ở bảng điều khiển. Màu: xanh đậm `#1772a3` (chủ đạo), xanh trời `#27a9e1`, đỏ `#f13e39` (điểm nhấn). Icon nét SVG tự vẽ, **không dùng emoji**. Người dùng chê **nút và link nhỏ tí**: nút tối thiểu cao 40px (`.btn.sm`), quay lại dùng `<a class="back">`, lệnh dạng chữ `a.small[onclick]` tự hiện thành nút; không dùng dòng "Trang chủ > …".
+- Giao diện (v13, theo video mẫu "Financial CRM" người dùng gửi, **màu lấy từ logo**): khung trắng bo tròn trên nền xanh nhạt, thẻ trắng không viền, thẻ thành viên màu đậm (nằm gọn trong khung, **không** đè lên menu), cột bên phải ở bảng điều khiển. Có **giao diện tối** (`html[data-theme=dark]`, chỉ đổi biến màu ở cuối `style.css`; nút mặt trăng / mặt trời; nhớ theo máy; khi in vẫn dùng màu sáng), nên màu mới phải dùng biến, không viết mã màu cứng. **Trạng thái là chữ thường kèm chấm màu nhỏ, không dùng viên màu nhạt bo tròn** (người dùng: "dấu hiệu AI"). Màu: xanh đậm `#1772a3` (chủ đạo), xanh trời `#27a9e1`, đỏ `#f13e39` (điểm nhấn). Icon nét SVG tự vẽ, **không dùng emoji**. Người dùng chê **nút và link nhỏ tí**: nút tối thiểu cao 40px (`.btn.sm`), quay lại dùng `<a class="back">`, lệnh dạng chữ `a.small[onclick]` tự hiện thành nút; không dùng dòng "Trang chủ > …".
 
 ## 2. Cách chạy và cấu trúc
 
@@ -246,6 +246,7 @@ Kỹ thuật: HTML/CSS/JS thuần, router theo hash (`#route/param`), mỗi tran
 **Cách kiểm tra nhanh sau khi sửa:** chạy server (mục 2), mở trang, trong console chạy vòng `ME = user(uid)` + `history.replaceState(null,'','#route')` + `render()` qua mọi route, đọc `#content.textContent` tìm "undefined/NaN/Không hiển thị được" và xem `DB.errors`. Xong thì `localStorage.removeItem('tnv_demo_v1')` để nạp lại mẫu.
 
 ## 7. Nhật ký thay đổi
+- 23/12/2026 – bản v14: giao diện sáng / tối; bỏ viên màu trạng thái; hàng tổng quan (`secDash` trong `tongquan.js`: 4 số, thanh ngang, vòng tròn) ở Nhân sự, Chiến dịch & sự kiện, Nhà tài trợ, Đề xuất, Báo cáo công việc, Khiếu nại, chỉ tính dữ liệu người xem được phép thấy.
 - 23/12/2026 – bản v13: giao diện mới theo video mẫu, màu theo logo; bảng điều khiển có biểu đồ, cột bên phải ẩn hiện được; nút to hơn; hiệu ứng chuyển động; báo "Trang chưa tải đủ" khi thiếu file. Ô chọn vai trò và "Nạp lại dữ liệu mẫu" chuyển xuống cuối menu. Nghiệp vụ và dữ liệu không đổi.
 - 23/12/2026 – bản v12: gom mức quỹ, mã QR, ngưỡng duyệt, mốc hạng tài trợ vào một tab Thiết lập tài chính; form đăng ký quý bỏ phần nhập mức quỹ.
 - 23/12/2026 – bản v11: mở / đăng ký nhiều quý một lần; đăng ký chỉ Chi hội, chỉ Hội hoặc cả hai (quỹ bằng tổng); đến quý nào mới tính nợ quý đó, đóng trước được; túi thu hộ quỹ Hội và nút nộp lên Hội; bộ lọc theo kiểu đăng ký; sửa được mức quỹ, hạn, lời nhắn của đợt đã mở.

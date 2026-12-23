@@ -17,12 +17,12 @@ function lineChart(pts, fmt = money) {
   const ticks = [b, (a + b) / 2, a];
   return `<div class="lchart">${ticks.map(t => `<span class="y" style="top:${y(t)}px">${compact(t)}</span>`).join('')}
     <svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">${ticks.map(t => `<path d="M0 ${y(t)}H100" stroke="var(--line)" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>`).join('')}
-      <path d="${d}" fill="none" stroke="var(--pri)" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="ld" style="left:calc(52px + (100% - 52px) * ${x(pts.length - 1) / 100});top:${y(vals[pts.length - 1])}px"></span>
+      <path d="${d}" fill="none" stroke="var(--c1)" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="ld" style="left:calc(52px + (100% - 52px) * ${x(pts.length - 1) / 100});top:${y(vals[pts.length - 1])}px"></span>
     <div class="hv">${pts.map(p => `<i title="${esc(p.label)}: ${fmt(p.val)}"></i>`).join('')}</div><div class="xs">${pts.map(p => `<span>${esc(p.label)}</span>`).join('')}</div></div>`;
 }
 function donut(part, total, big, small) {
   const r = 52, c = 2 * Math.PI * r, p = total > 0 ? Math.min(1, part / total) : 0;
-  return `<div class="donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#cfe9f7" stroke-width="8"/>${p ? `<circle cx="60" cy="60" r="${r}" fill="none" class="dn" stroke="var(--pri)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * p} ${c}"/>` : ''}</svg><div><b>${big}</b><span class="pill">${small}</span></div></div>`;
+  return `<div class="donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--track)" stroke-width="8"/>${p ? `<circle cx="60" cy="60" r="${r}" fill="none" class="dn" stroke="var(--c1)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * p} ${c}"/>` : ''}</svg><div><b>${big}</b><span class="pill">${small}</span></div></div>`;
 }
 const okEntries = () => DB.ledger.entries.filter(e => e.status === 'xac_nhan');
 const sumOf = (L, f) => L.reduce((s, x) => s + f(x), 0);
@@ -82,7 +82,7 @@ function dashPanel() {
     title = 'Khoản bạn đã nộp';
     list = DB.dues.filter(d => d.uid === ME.id && d.status === 'xac_nhan').sort((a, c) => c.at - a.at).slice(0, 5); list = byDay(list, d => d.at, d => row('in', payLabel(d), 'Đã xác nhận', money(d.amount)));
   }
-  return `<aside class="rpanel"><div class="in"><div class="row between" style="align-items:flex-start">${ava(ME)}<div class="row"><a class="iconbtn" href="#settings" title="Cài đặt">${icon('settings', 21)}</a><a class="iconbtn line" onclick="togglePanel()" title="Ẩn cột này">${icon('x', 19)}</a></div></div>
+  return `<aside class="rpanel"><div class="in"><div class="row between">${ava(ME)}<div class="row" style="gap:4px"><a class="iconbtn themebtn" onclick="toggleTheme()" title="Đổi giao diện sáng / tối">${themeIcons()}</a><a class="iconbtn" href="#settings" title="Cài đặt">${icon('settings', 21)}</a><a class="iconbtn line" onclick="togglePanel()" title="Ẩn cột này">${icon('x', 19)}</a></div></div>
     <div class="big">${esc(ME.name)}</div><div class="muted">${ROLES[ME.role]}</div>
     <div class="sum">${art}<div class="muted">${sum[0]}</div><div class="v">${sum[1]}</div><div class="small muted">${sum[2]}</div></div>
     <h2>${title}</h2>${list.join('') || '<p class="muted">Chưa có</p>'}</div></aside>`;
@@ -101,6 +101,47 @@ function spark(P) {
   return `<div class="spark"><svg viewBox="-4 0 142 48" width="142" height="48" aria-hidden="true"><path d="${d}" pathLength="1" fill="none" stroke="var(--${pct < 0 ? 'red' : 'sky'})" stroke-width="3" stroke-linecap="round"/><circle cx="130" cy="${y(v[v.length - 1])}" r="4.5" fill="var(--${pct < 0 ? 'red' : 'sky'})"/></svg><span class="${pct < 0 ? 'dn0' : ''}" title="So với ${v.length - 1} tuần trước">${pct > 0 ? '+' : ''}${pct}%</span></div>`;
 }
 
+// ---------- hàng tổng quan đầu mỗi mục (chỉ tính những gì người xem được phép thấy) ----------
+// nums = [nhãn, giá trị, lệnh khi bấm?]; bars = [nhãn, giá trị, link?]; ring = [phần, tổng, nhãn phần, nhãn còn lại]
+function secDash(nums, barTitle, bars, ringTitle, ring) {
+  const B = bars.filter(b => b[1] > 0), cols = [
+    `<div class="card nums">${nums.map(n => `<div class="${n[2] ? 'go' : ''}" ${n[2] ? `onclick="${n[2]}" title="Bấm để xem danh sách"` : ''}><b>${n[1]}</b><span>${n[0]}</span></div>`).join('')}</div>`,
+    B.length ? `<div class="card"><h2>${barTitle}</h2>${hbars(B.map(b => [b[0], b[1], b[3] || String(b[1]), b[2]]))}</div>` : '',
+    ring && ring[1] > 0 ? `<div class="card"><h2>${ringTitle}</h2>${donut(ring[0], ring[1], Math.round(ring[0] / ring[1] * 100) + '%', ring[4] || `${ring[0]}/${ring[1]}`)}<div class="legend"><span><i class="s1"></i>${ring[2]}</span><span><i class="s0"></i>${ring[3]}</span></div></div>` : ''].filter(Boolean);
+  return `<div class="sdash n${cols.length}">${cols.join('')}</div>`;
+}
+const topBars = (L, n = 6) => L.sort((a, b) => b[1] - a[1]).slice(0, n);
+function membersDash() {
+  const U = DB.users.filter(u => u.role !== 'SA'), A = U.filter(u => u.status === 'active'), q = curQuarter(), dk = A.filter(u => qState(u, q) === 'dk').length, set = o => `Object.assign(UI.mem,${JSON.stringify(Object.assign({ ban: '', role: '', status: '', q: '', level: '', act: '' }, o)).replace(/"/g, "'")});render()`;
+  return secDash([['Đang hoạt động', A.length, set({ status: 'active' })], ['Thành viên', A.filter(u => levelOf(u) !== 'CTV').length, set({ level: 'TV' })], ['Cộng tác viên', A.filter(u => levelOf(u) === 'CTV').length, set({ level: 'CTV' })], ['Tạm khóa', U.length - A.length, set({ status: 'suspended' })]],
+    'Số người theo ban', topBars(BANS.map(b => [b.replace('Ban ', ''), A.filter(u => u.ban === b).length]), 7), 'Đăng ký ' + qLabel(q), [dk, A.length, 'Đã đăng ký', 'Chưa hoặc nghỉ']);
+}
+function campDash() {
+  const now = Date.now(), ids = DB.campaigns.filter(termVisible).map(c => c.id), E = DB.events.filter(e => ids.includes(e.campaignId)), live = E.filter(e => e.status === 'open' && e.end > now), past = E.filter(e => e.end <= now);
+  return secDash([['Chiến dịch đang mở', DB.campaigns.filter(c => ids.includes(c.id) && c.status === 'open').length], ['Sự kiện sắp / đang diễn ra', live.length], ['Lượt đăng ký', sumOf(E, e => e.regs.length)], ['Bạn đã tham gia', E.filter(e => attOf(e, ME.id)).length]],
+    'Đăng ký theo sự kiện', topBars(E.map(e => [e.name, e.regs.length, '#events/' + e.id, e.maxParticipants ? `${e.regs.length}/${e.maxParticipants}` : String(e.regs.length)]), 5), 'Có mặt ở sự kiện đã xong', [sumOf(past, e => e.regs.filter(r => attOf(e, r.uid)).length), sumOf(past, e => e.regs.length), 'Có mặt', 'Vắng']);
+}
+function sponsorDash(vis) {
+  const c = sumOf(vis, s => spSum(s, 'hien_kim')), k = sumOf(vis, s => spSum(s, 'khac')), n = st => vis.filter(s => s.status === st).length;
+  return vis.length ? secDash([['Nhà tài trợ', vis.length], ['Đã tài trợ', n('da_tai_tro')], ['Đã cam kết', n('cam_ket')], ['Đang tìm hiểu', n('tiem_nang') + n('lien_he')]],
+    'Đóng góp nhiều nhất', topBars(vis.map(s => [s.name, spSum(s), '#sponsors/' + s.id, compact(spSum(s))]), 5), 'Hiện kim và hiện vật', [c, c + k, 'Hiện kim', 'Hiện vật', compact(c + k)]) : '';
+}
+function requestDash(todo, mine, all) {
+  const n = s => all.filter(r => r.status === s).length, done = n('da_duyet') + n('tu_choi'), by = {}; all.forEach(r => { by[rType(r).name] = (by[rType(r).name] || 0) + 1; });
+  return all.length ? secDash([['Cần tôi duyệt', todo.length, "location.hash='#requests/todo'"], ['Đang chờ duyệt', n('cho_duyet')], ['Trả lại để sửa', n('tra_lai')], ['Của tôi', mine.length, "location.hash='#requests/mine'"]],
+    'Theo loại đề xuất', topBars(Object.entries(by), 5), 'Đã có kết quả', [done, all.length, 'Đã xong', 'Còn chờ']) : '';
+}
+function kgbcDash() {
+  const S = DB.spaces.filter(canSeeSpace), ids = S.map(s => s.id), R = DB.reports.filter(r => ids.includes(r.spaceId)), T = DB.tasks.filter(t => ids.includes(t.spaceId)), need = sumOf(T, t => t.uids.length), got = sumOf(T, t => t.uids.filter(u => !['none', 'sua'].includes(subState(t, u))).length);
+  return S.length ? secDash([['KGBC xem được', S.length], ['Báo cáo 7 ngày qua', R.filter(r => r.at > Date.now() - 7 * 86400000).length], ['Phiếu đang mở', T.filter(t => t.status === 'open').length], ['Phiếu bạn cần nộp', myTasks().length]],
+    'Báo cáo theo KGBC', topBars(S.map(s => [s.name, R.filter(r => r.spaceId === s.id).length, '#kgbc/' + s.id]), 5), 'Nộp phiếu công việc', [got, need, 'Đã nộp', 'Chưa nộp']) : '';
+}
+function complaintDash(L) {
+  const n = s => L.filter(k => k.status === s).length, done = n('da_xac_nhan') + n('tu_choi');
+  return L.length ? secDash([['Tất cả bạn xem được', L.length], ['Mới tiếp nhận', n('moi')], ['Đang trao đổi', n('dang_trao_doi')], ['Đã xử lý', done]],
+    'Theo cấp xử lý', topBars(Object.entries(L.reduce((o, k) => { const b = k.level === 'ban' ? k.ban.replace('Ban ', '') : 'Vượt cấp: BTT'; o[b] = (o[b] || 0) + 1; return o; }, {})), 5), 'Tiến độ xử lý', [done, L.length, 'Đã xong', 'Đang mở']) : '';
+}
+
 // ---------- hình minh họa, họa tiết và hiệu ứng ----------
 // Vòng cung và bàn tay lấy ý từ logo, vẽ mờ trên thẻ thành viên
 const cardArt = () => `<svg class="cart" viewBox="0 0 360 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-opacity=".13"><circle cx="318" cy="150" r="58" stroke-width="16"/><circle cx="318" cy="150" r="96" stroke-width="10"/><circle cx="318" cy="150" r="132" stroke-width="5"/></g><path d="M196 230c6-46 40-62 74-76 26-10 46-8 60 6-30 4-46 14-56 34 36-8 66-22 92-54v96z" fill="#27a9e1" fill-opacity=".38"/></svg>`;
@@ -108,7 +149,7 @@ const cardArt = () => `<svg class="cart" viewBox="0 0 360 220" preserveAspectRat
 function docsArt() {
   const cab = (x, y, n) => `<g transform="translate(${x} ${y})"><path d="M0 9 17 0l17 9-17 9z" fill="#f1f9fe"/><path d="M0 9l17 9v${n * 21}L0 ${9 + n * 21}z" fill="#d5ebf7"/><path d="M34 9 17 18v${n * 21}l17-9z" fill="#b9ddf1"/>${Array.from({ length: n }, (_, i) => `<path d="M21 ${23 + i * 21}l9-5v9l-9 5z" fill="#dcf0fa"/><path d="M24 ${26 + i * 21}l3-1.6" stroke="#1772a3" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
   const ln = (x, y, w, c = '#a9d6ee') => `<path d="M${x} ${y}h${w}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
-  return `<svg class="docs" viewBox="0 0 210 132" aria-hidden="true"><ellipse cx="105" cy="118" rx="88" ry="10" fill="#dcedf7"/>${cab(4, 44, 3)}${cab(170, 56, 2)}
+  return `<svg class="docs" viewBox="0 0 210 132" aria-hidden="true"><ellipse cx="105" cy="118" rx="88" ry="10" fill="var(--track)" opacity=".6"/>${cab(4, 44, 3)}${cab(170, 56, 2)}
     <path d="M46 40l30-10v80l-30 10z" fill="#8fc8e6"/><path d="M53 36l30-10v82l-30 10z" fill="#1772a3"/><path d="M60 38l30-9v80l-30 9z" fill="#5fb4dc"/>
     <g class="s1a"><g transform="rotate(-9 110 50)"><rect x="82" y="8" width="56" height="78" rx="5" fill="#fff" stroke="#cfe6f4"/><path d="M91 20h14M98 20v15" stroke="#1772a3" stroke-width="4" stroke-linecap="round"/>${ln(112, 21, 17)}${ln(112, 30, 13)}${ln(91, 46, 38)}${ln(91, 55, 38)}${ln(91, 64, 26)}</g></g>
     <g class="s2a"><g transform="rotate(8 138 84)"><rect x="108" y="44" width="58" height="76" rx="5" fill="#fff" stroke="#c3e0f0"/><rect x="116" y="53" width="19" height="19" rx="4" fill="#27a9e1"/><path d="M120 66l4-5 3 3 4-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${ln(141, 56, 16)}${ln(141, 65, 12, '#f13e39')}${ln(117, 82, 40)}${ln(117, 91, 40)}${ln(117, 100, 40)}${ln(117, 109, 24)}</g></g>

@@ -224,7 +224,9 @@ const ICONS = {
 };
 const icon = (name, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 Object.assign(ICONS, {
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  settings: '<path d="M10.2 5.3L10.4 2.7L13.6 2.7L13.8 5.3L15.4 6.0L17.4 4.3L19.7 6.6L18.0 8.5L18.7 10.2L21.3 10.4L21.3 13.6L18.7 13.8L18.0 15.4L19.7 17.4L17.4 19.7L15.4 18.0L13.8 18.7L13.6 21.3L10.4 21.3L10.2 18.7L8.5 18.0L6.6 19.7L4.3 17.4L6.0 15.5L5.3 13.8L2.7 13.6L2.7 10.4L5.3 10.2L6.0 8.5L4.3 6.6L6.6 4.3L8.5 6.0z"/><circle cx="12" cy="12" r="2.9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  moon: '<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2z"/>',
   upload: '<path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5M4.5 15v4.5h15V15"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   login: '<path d="M14 4h4.5v16H14M9.5 8l4 4-4 4M13.5 12H4"/>',
@@ -333,6 +335,13 @@ const MENU = [
   ['grp', 'Tiện ích'], ['notifications', 'bell', 'Thông báo'], ['help', 'help', 'Hướng dẫn sử dụng'], ['settings', 'settings', 'Cài đặt']
 ];
 const PAGE_TITLES = { dashboard: 'Bảng điều khiển', profile: 'Thông tin cá nhân', members: 'Nhân sự', permissions: 'Phân quyền & ủy quyền', audit: 'Audit log', terms: 'Nhiệm kỳ', finance: 'Tài chính', shop: 'Kho & bán hàng', campaigns: 'Chiến dịch', events: 'Sự kiện', kgbc: 'Báo cáo công việc', complaints: 'Khiếu nại / phản ánh', notifications: 'Thông báo', help: 'Hướng dẫn', search: 'Tìm kiếm', settings: 'Cài đặt' , workflows: 'Quy trình duyệt', requests: 'Đề xuất & xin phép', regs: 'Quản lý form đăng ký', dues: 'Đóng quỹ thành viên', quarter: 'Đăng ký hoạt động quý', sponsors: 'Nhà tài trợ' };
+// Giao diện sáng / tối: nhớ theo từng máy, áp dụng trước khi vẽ trang (xem index.html)
+const themeIcons = () => `<span class="moon">${icon('moon', 20)}</span><span class="sun">${icon('sun', 20)}</span>`;
+function toggleTheme() {
+  const d = document.documentElement, dark = d.dataset.theme !== 'dark';
+  if (dark) d.dataset.theme = 'dark'; else delete d.dataset.theme;
+  localStorage.setItem(KEY + '_theme', dark ? 'dark' : '');
+}
 function toggleSide() {
   if (window.innerWidth <= 860) document.getElementById('side').classList.toggle('open');
   else { document.querySelector('.shell').classList.toggle('mini'); localStorage.setItem(KEY + '_mini', document.querySelector('.shell').classList.contains('mini') ? '1' : ''); }
@@ -358,6 +367,7 @@ function render() {
   const mini = localStorage.getItem(KEY + '_mini') ? 'mini' : '';
   document.getElementById('app').innerHTML = `<div class="shell ${mini} ${localStorage.getItem(KEY + '_nopanel') ? 'nopanel' : ''} ${view.panel ? 'has-panel' : ''}">
     <aside class="side" id="side"><div class="brand">${logoHtml()}<span class="lb">${esc(orgName())}<small>Nhiệm kỳ ${esc(DB.term)}</small></span></div><nav>${nav}</nav>
+      <button class="btn sm themebtn" onclick="toggleTheme()">${themeIcons()} Đổi sáng / tối</button>
       <div class="demo-box">${docsArt()}<b>Xem dưới vai trò</b><select onchange="switchUser(this.value)" title="Dữ liệu chỉ lưu trong trình duyệt của máy này">${DB.users.filter(u => u.status === 'active').map(u => `<option value="${u.id}" ${u.id === ME.id ? 'selected' : ''}>${esc(u.name)} (${u.role} · ${esc(u.ban.replace('Ban ', ''))})</option>`).join('')}</select>
         <button class="btn sm" onclick="resetDemo()">Nạp lại dữ liệu mẫu</button></div></aside>
     <div class="main">
@@ -366,6 +376,7 @@ function render() {
         <div class="search">${icon('search', 17)}<input id="gsearch" placeholder="Tìm theo mã (ORD-, EXP-, EVT-…) hoặc tên" value="${esc(ROUTE === 'search' ? decodeURIComponent(PARAM) : '')}" onkeydown="if(event.key==='Enter')location.hash='#search/'+encodeURIComponent(this.value)"></div>
         <div class="sp"></div>
         ${view.panel ? `<button class="btn ptoggle" onclick="togglePanel()" title="Ẩn hoặc hiện cột bên phải">${icon('layout', 19)} Đổi khung nhìn</button>` : ''}
+        <a class="iconbtn themebtn" onclick="toggleTheme()" title="Đổi giao diện sáng / tối">${themeIcons()}</a>
         <div style="position:relative"><a class="iconbtn bell" onclick="toggleBell(event)" title="Thông báo">${icon('bell', 20)}${unread ? `<span class="cnt">${unread}</span>` : ''}</a><div id="bellbox"></div></div>
         <div class="me" onclick="location.hash='#profile'">${ava(ME)}<div class="nm">${esc(ME.name)}<small>${ROLES[ME.role]}</small></div></div>
         <a class="iconbtn" onclick="logout()" title="Đăng xuất">${icon('logout', 19)}</a>

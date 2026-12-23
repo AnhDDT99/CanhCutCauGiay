@@ -84,7 +84,7 @@ VIEWS.profile = {
           <div><label>Ảnh đại diện (URL)</label><input id="pf_ava" value="${esc(u.avatar)}" placeholder="https://..."></div>
         </div>
         <div class="row end" style="margin-top:12px"><button class="btn pri" onclick="saveProfile()">Lưu thay đổi</button></div></div>
-        <div class="card"><h2>Quyền của bạn (${my.length})</h2><div class="row">${my.map(p => tag(PERM[p] ? PERM[p].label : p, 'pri')).join('') || '<span class="muted small">Quyền cơ bản của TNV: tạo đơn, đề xuất chi, đăng ký sự kiện, báo cáo, khiếu nại.</span>'}</div>
+        <div class="card"><h2>Quyền của bạn (${my.length})</h2><div class="row list">${my.map(p => tag(PERM[p] ? PERM[p].label : p, 'pri')).join('') || '<span class="muted small">Quyền cơ bản của TNV: tạo đơn, đề xuất chi, đăng ký sự kiện, báo cáo, khiếu nại.</span>'}</div>
           ${activeOverrides(u).length ? `<p class="small muted" style="margin-top:8px">Trong đó: ${activeOverrides(u).map(o => `${o.type === 'add' ? 'được cấp thêm' : 'bị loại trừ'} "${esc(PERM[o.perm].label)}" bởi ${esc(uname(o.by))}`).join('; ')}</p>` : ''}</div></div>
       <div>
         <div class="card"><h2>Đổi mật khẩu</h2>
@@ -135,7 +135,7 @@ VIEWS.members = {
       return ov.length ? ' ' + tag([a && '+' + a, r && '−' + r].filter(Boolean).join(' ') + ' quyền', 'pri') : '';
     };
     return `<div class="row between"><div><h1>Nhân sự</h1><p class="sub">${list.length} / ${DB.users.length} thành viên</p></div>
-      ${can('user.create') ? `<button class="btn pri" onclick="memberForm()">${icon('plus', 15)} Tạo tài khoản</button>` : ''}</div>
+      ${can('user.create') ? `<button class="btn pri" onclick="memberForm()">${icon('plus', 15)} Tạo tài khoản</button>` : ''}</div>${membersDash()}
       <div class="filters"><input placeholder="Tìm tên, email, mã TNV" value="${esc(f.q)}" onchange="UI.mem.q=this.value;render()">
         <select onchange="UI.mem.ban=this.value;render()"><option value="">Tất cả ban</option>${opts(BANS, f.ban)}</select>
         <select onchange="UI.mem.role=this.value;render()"><option value="">Tất cả role</option>${opts(Object.entries(ROLES), f.role)}</select>

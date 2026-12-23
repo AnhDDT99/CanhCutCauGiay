@@ -422,7 +422,7 @@ VIEWS.requests = {
     const todo = DB.requests.filter(x => wfActions(x).length), mine = DB.requests.filter(x => x.creator === ME.id), all = DB.requests.filter(termVisible).filter(x => requestVisible(x));
     const tab = ['todo', 'mine', 'all'].includes(PARAM) ? PARAM : todo.length ? 'todo' : 'mine';
     const list = { todo, mine, all }[tab].slice().sort((a, b) => b.at - a.at);
-    return `<div class="row between"><div><h1>Đề xuất & xin phép</h1><p class="sub">Mượn đồ, xin vắng, đề xuất mua sắm… Mỗi loại đi theo quy trình duyệt riêng do Admin cấu hình.</p></div><button class="btn pri" onclick="newRequest()">${icon('plus', 15)} Tạo đề xuất</button></div>
+    return `<div class="row between"><div><h1>Đề xuất & xin phép</h1><p class="sub">Mượn đồ, xin vắng, đề xuất mua sắm… Mỗi loại đi theo quy trình duyệt riêng do Admin cấu hình.</p></div><button class="btn pri" onclick="newRequest()">${icon('plus', 15)} Tạo đề xuất</button></div>${requestDash(todo, mine, all)}
       <div class="tabs">${[['todo', `Cần tôi duyệt (${todo.length})`], ['mine', `Của tôi (${mine.length})`], ['all', `Tôi xem được (${all.length})`]].map(t => `<a href="#requests/${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</a>`).join('')}</div>
       <div class="tw"><table class="t"><tr><th>Mã</th><th>Loại</th><th>Tiêu đề</th><th>Người gửi</th><th>Trạng thái</th><th>Gửi lúc</th><th></th></tr>
       ${list.map(x => `<tr><td style="white-space:nowrap"><a href="#requests/${x.id}">${x.code}</a></td><td class="small">${esc(rType(x).name)}</td><td>${esc(x.title)}</td><td>${esc(uname(x.creator))}<div class="small muted">${esc(x.ban)}</div></td>
